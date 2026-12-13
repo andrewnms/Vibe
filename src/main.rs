@@ -47,8 +47,6 @@ mod procinfo;
 mod pty_host;
 mod registry;
 mod remote;
-mod run;
-mod share;
 mod select;
 mod session;
 mod shell;

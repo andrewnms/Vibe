@@ -327,9 +327,23 @@ impl Render for Shell {
             root = root.child(gpui::deferred(catcher).with_priority(4));
         }
         // ⌃Tab from the project switcher, which holds the keyboard itself.
-        root.on_action(cx.listener(|this, _: &crate::actions::NavigateBack, window, cx| this.navigate(true, window, cx)))
-            .on_action(cx.listener(|this, _: &crate::actions::NavigateForward, window, cx| this.navigate(false, window, cx)))
-            .on_action(cx.listener(|this, _: &crate::actions::NextWorkspace, window, cx| this.cycle(false, window, cx)))
-            .on_action(cx.listener(|this, _: &crate::actions::PreviousWorkspace, window, cx| this.cycle(true, window, cx)))
+        // The workspace keys land here from any pane, since nothing below takes them.
+        use crate::actions::*;
+        root.on_action(cx.listener(|this, _: &NavigateBack, window, cx| this.navigate(true, window, cx)))
+            .on_action(cx.listener(|this, _: &NavigateForward, window, cx| this.navigate(false, window, cx)))
+            .on_action(cx.listener(|this, _: &NextWorkspace, window, cx| this.cycle(false, window, cx)))
+            .on_action(cx.listener(|this, _: &PreviousWorkspace, window, cx| this.cycle(true, window, cx)))
+            .on_action(cx.listener(|this, _: &ToggleWorkspaceGrid, window, cx| this.toggle_cards(window, cx)))
+            .on_action(cx.listener(|this, _: &NewWorkspace, window, cx| this.new_workspace_here(window, cx)))
+            .on_action(cx.listener(|this, _: &CloseWorkspace, window, cx| this.close_current(window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace1, window, cx| this.jump_to(0, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace2, window, cx| this.jump_to(1, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace3, window, cx| this.jump_to(2, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace4, window, cx| this.jump_to(3, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace5, window, cx| this.jump_to(4, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace6, window, cx| this.jump_to(5, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace7, window, cx| this.jump_to(6, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace8, window, cx| this.jump_to(7, window, cx)))
+            .on_action(cx.listener(|this, _: &Workspace9, window, cx| this.jump_to(8, window, cx)))
     }
 }

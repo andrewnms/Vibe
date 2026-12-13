@@ -38,7 +38,7 @@ Use `terminal_run` when you want one call to wait for command output, or repeat 
 | Editor and files | `files_list`, `files_search`, `editor_open`, `editor_list`, `editor_read`, `editor_replace`, `editor_save` |
 | Source control | `git_status`, `git_diff`, `git_stage`, `git_unstage`, `git_commit`, `worktree_list`, `worktree_create` |
 | Browser | `browser_tabs`, `browser_new_tab`, `browser_find`, `browser_click`, `browser_read`, `browser_wait` |
-| Terminal and Run | `terminal_open`, `terminal_split`, `terminal_start`, `terminal_read`, `terminal_interrupt`, `run_list`, `run_configure`, `run_app`, `run_stop` |
+| Terminal | `terminal_open`, `terminal_split`, `terminal_start`, `terminal_read`, `terminal_interrupt` |
 
 Window IDs last for the running process. Workspace IDs are scoped to windows, and chat and tab IDs are scoped to their workspace and tool. Pass those IDs on subsequent calls, especially if a human or another script may change focus. A targeted editor read, replacement, or save requires the requested tab to be active. Replacement checks the full expected buffer text, and saves use the IDE's disk-change detection. Browser page interactions act on the selected tab and honor Vibe's browser access and takeover controls. Agent prompts use the selected conversation's existing permission settings and approval dialogs.
 

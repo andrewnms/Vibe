@@ -53,7 +53,7 @@ use crate::{
     cookie_import, docks,
     editor::{self, Editor, EditorHost, PromptElement, Unit},
     ext_panel, extensions, file_icons, inbox, keymap, mcp, md, media, open_main_window, panels,
-    registry, remote, run, select, session, shell, swipe, terminal,
+    registry, remote, select, session, shell, swipe, terminal,
     theme::{self, px, rgb, rgba, Appearance},
     themes,
     ui::*,
@@ -287,7 +287,6 @@ pub(crate) struct Gx {
     pub(crate) link_menu: Option<LinkMenu>,
     pub(crate) term: terminal::Terminal,
     pub(crate) remote: panels::RemotePicker,
-    pub(crate) run: run::Runner,
     /// The built-in MCP server that lets the agent use the browser.
     pub(crate) browser_mcp: Option<browser_mcp::Server>,
 

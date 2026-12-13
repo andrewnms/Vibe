@@ -115,7 +115,10 @@ mod key_tests {
         assert_eq!(action("alt-up", "Gx Code"), "gx::MoveLineUp");
         assert_eq!(action("cmd-d", "Gx Code"), "gx::SelectNextOccurrence");
         assert_eq!(action(if cfg!(target_os = "macos") { "cmd-\\" } else { "ctrl-alt-\\" }, "GxTerm"), "gx::SplitRight");
-        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-r" } else { "f5" }, "Gx"), "gx::RunApp");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-r" } else { "ctrl-shift-r" }, "Gx"), "gx::ToggleWorkspaceGrid");
+        assert_eq!(action("cmd-3", "GxTerm"), "gx::Workspace3");
+        assert_eq!(action("ctrl-r", "GxTerm"), "", "ctrl-r is the shell's history search");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-f4" }, "Gx Code"), "gx::CloseWorkspace");
     }
 
     /// A changed shortcut replaces the default one.

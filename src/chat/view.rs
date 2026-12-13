@@ -192,9 +192,6 @@ impl Render for Gx {
                 linear_color_stop(page_alpha(1.), 0.62),
             )))
             .children(self.render_selection_bar(cx))
-            // Run lives bottom left, opposite the pickers. A split chat has
-            // its own folder and Run targets, and an open file its own tools.
-            .child(div().absolute().left(px(14.)).bottom(px(12.)).child(self.render_run_controls(footer_compact, pane, cx)))
             .child(
                 div()
                     .absolute()

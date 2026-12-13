@@ -50,9 +50,6 @@ enum Request {
     Transcript {
         transcript: Transcript,
     },
-    Preview {
-        preview: Preview,
-    },
     Workspace {
         workspace: super::workspace::Request,
     },
@@ -63,13 +60,6 @@ enum Request {
 struct Transcript {
     session: String,
     markdown: String,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Preview {
-    executable: PathBuf,
-    url: String,
-    cwd: PathBuf,
 }
 
 pub(crate) fn save_transcript(session: String, markdown: String) -> io::Result<()> {
@@ -89,35 +79,6 @@ pub(crate) fn save_transcript(session: String, markdown: String) -> io::Result<(
         return Err(io::Error::other(error));
     }
     Ok(())
-}
-
-pub(crate) fn open_preview(
-    executable: &Path,
-    url: &str,
-    cwd: &Path,
-) -> io::Result<(UnixStream, BufReader<UnixStream>)> {
-    let mut stream = connect_host()?;
-    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
-    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
-    protocol::write_line(
-        &mut stream,
-        &serde_json::to_value(Request::Preview {
-            preview: Preview {
-                executable: executable.to_owned(),
-                url: url.into(),
-                cwd: cwd.to_owned(),
-            },
-        })?,
-    )?;
-    let mut reader = BufReader::new(stream.try_clone()?);
-    let line = protocol::read_line(&mut reader)?
-        .ok_or_else(|| io::Error::other("Preview host disconnected."))?;
-    let reply: Value = serde_json::from_slice(&line)?;
-    if let Some(error) = reply["error"].as_str() {
-        return Err(io::Error::other(error));
-    }
-    stream.set_read_timeout(None)?;
-    Ok((stream, reader))
 }
 
 pub(super) fn call(params: Value) -> super::Result<Value> {
@@ -317,9 +278,6 @@ fn serve(mut stream: UnixStream, state: Arc<Mutex<super::State>>) -> io::Result<
                 Err(error) => json!({"error": error.to_string()}),
             };
             return protocol::write_line(&mut stream, &reply);
-        }
-        Request::Preview { preview } => {
-            return super::preview::serve(stream, &preview.executable, &preview.url, &preview.cwd);
         }
         Request::Workspace { workspace } => {
             return super::workspace::serve(stream, reader, workspace);

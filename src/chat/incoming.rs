@@ -42,7 +42,6 @@ impl Gx {
         self.tick_code_search(cx);
         self.tick_workbench(cx);
         self.tick_terminal(cx);
-        self.tick_run(cx);
         let mut changed = self.tick_auth() | self.tick_reconnect() | self.tick_agent_connection();
         let login_due = self.tick_remote_login(cx);
         let (checkpoints_changed, checkpoint_due) = self.tick_checkpoints(cx);
@@ -141,11 +140,6 @@ impl Gx {
                 self.ask_desktop(call);
                 changed = true;
             }
-            let (run_calls, calls): (Vec<_>, Vec<_>) = calls.into_iter().partition(|c| c.tool.starts_with("run_"));
-            for call in run_calls {
-                self.handle_run_call(call);
-                changed = true;
-            }
             let (term_calls, browser_calls): (Vec<_>, Vec<_>) = calls.into_iter().partition(|c| c.tool.starts_with("terminal_"));
             for call in term_calls {
                 self.handle_terminal_call(call);
@@ -160,7 +154,7 @@ impl Gx {
         let visible = self.window_active && self.shown;
         // Sleep until the next thing due here; anything from another thread
         // (agent, terminal, tool calls, window activation) pokes `wake` sooner.
-        let mut next = self.workbench_next_poll().min(self.run_next_poll());
+        let mut next = self.workbench_next_poll();
         for due in self.reconnect.as_ref().map(|(at, _)| *at).into_iter().chain(login_due) {
             next = next.min(due.saturating_duration_since(now));
         }

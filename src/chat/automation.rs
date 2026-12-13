@@ -212,7 +212,6 @@ impl Gx {
             | "terminal_split" | "terminal_interrupt" | "terminal_list" | "terminal_read" => {
                 self.automation_terminal(method, params)?
             }
-            "run_list" | "run_stop" => self.automation_run(method, params)?,
             op if op.starts_with("editor_")
                 || op.starts_with("git_")
                 || op.starts_with("files_") =>
@@ -240,8 +239,6 @@ impl Gx {
                         self.open_browser(None);
                     }
                     self.browser.enqueue(vec![call]);
-                } else if method.starts_with("run_") {
-                    self.handle_run_call(call);
                 } else if method.starts_with("terminal_") {
                     self.handle_terminal_call(call);
                 } else {

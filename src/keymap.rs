@@ -67,17 +67,15 @@ commands! {
         (NewConversation, "New conversation", App, ["cmd-n"]),
         (NewWindow, "New window", App, ["cmd-shift-n"]),
         (OpenFolder, "Open folder", App, ["cmd-o"]),
-        (ToggleSwitcher, "Switch project", App, ["ctrl-r"]),
+        (ToggleSwitcher, "Switch project", App, ["cmd-shift-r"]),
         (ToggleInbox, "Agent inbox", App, ["cmd-shift-i"]),
         (NavigateBack, "Go back", App, ["ctrl-alt-left"]),
         (NavigateForward, "Go forward", App, ["ctrl-alt-right"]),
-        (NextWorkspace, "Next workspace", App, ["ctrl-tab"]),
-        (PreviousWorkspace, "Previous workspace", App, ["ctrl-shift-tab"]),
         (ExportConversation, "Export conversation", App, ["cmd-shift-e"]),
         (OpenSettings, "Settings", App, ["cmd-,"]),
         (OpenExtensions, "Extensions", App, ["cmd-shift-x"]),
         (OpenShortcuts, "Keyboard shortcuts", App, []),
-        (CloseWindow, "Close window", App, ["cmd-w"]),
+        (CloseWindow, "Close window", App, ["cmd-alt-w"]),
         (Minimize, "Minimize window", App, ["cmd-m"]),
         (Quit, "Quit Vibe", App, ["cmd-q"]),
     ],
@@ -87,7 +85,22 @@ commands! {
         (ToggleFiles, "Files", App, ["cmd-shift-o"]),
         (ToggleTerminal, "Terminal", App, ["ctrl-`", "cmd-j"]),
         (ToggleBrowser, "Browser", App, ["cmd-shift-b"]),
-        (RunApp, "Run / stop the app", App, ["cmd-r"]),
+    ],
+    "Workspaces" => [
+        (ToggleWorkspaceGrid, "Workspace switcher", App, ["cmd-r"]),
+        (NextWorkspace, "Next workspace", App, ["ctrl-tab"]),
+        (PreviousWorkspace, "Previous workspace", App, ["ctrl-shift-tab"]),
+        (NewWorkspace, "New workspace", App, ["cmd-t"]),
+        (CloseWorkspace, "Close workspace", App, ["cmd-w"]),
+        (Workspace1, "Workspace 1", App, ["cmd-1"]),
+        (Workspace2, "Workspace 2", App, ["cmd-2"]),
+        (Workspace3, "Workspace 3", App, ["cmd-3"]),
+        (Workspace4, "Workspace 4", App, ["cmd-4"]),
+        (Workspace5, "Workspace 5", App, ["cmd-5"]),
+        (Workspace6, "Workspace 6", App, ["cmd-6"]),
+        (Workspace7, "Workspace 7", App, ["cmd-7"]),
+        (Workspace8, "Workspace 8", App, ["cmd-8"]),
+        (Workspace9, "Workspace 9", App, ["cmd-9"]),
     ],
     "Panes" => [
         (SplitRight, "Split pane right", App, ["cmd-\\"]),
@@ -165,7 +178,10 @@ fn defaults_for(c: &Command, macos: bool) -> Vec<String> {
         "Minimize" => Some(&[]),
         "Quit" => Some(&["ctrl-shift-q"]),
         "ToggleTerminal" => Some(&["ctrl-`"]),
-        "RunApp" => Some(&["f5"]),
+        // Ctrl-R, Ctrl-T and Ctrl-W belong to the shell in a terminal.
+        "ToggleWorkspaceGrid" => Some(&["ctrl-shift-r"]),
+        "NewWorkspace" => Some(&["ctrl-shift-t"]),
+        "CloseWorkspace" => Some(&["ctrl-f4"]),
         "SplitRight" => Some(&["ctrl-alt-\\"]),
         "SplitDown" => Some(&["ctrl-alt-shift-\\"]),
         "ToggleBlockComment" if cfg!(target_os = "linux") => Some(&["ctrl-shift-a"]),
@@ -478,8 +494,8 @@ mod tests {
         assert_eq!(action("ctrl-/", "Gx Code"), "gx::ToggleComment");
         assert_eq!(action("ctrl-backspace", "Gx Code"), "gx::BackspaceWord");
         assert_eq!(action("ctrl-left", "Gx Code"), "gx::WordLeft");
-        assert_eq!(action("f5", "Gx"), "gx::RunApp");
-        for key in ["ctrl-c", "ctrl-d", "ctrl-r", "ctrl-j", "ctrl-a", "ctrl-k"] {
+        assert_eq!(action("ctrl-shift-r", "GxTerm"), "gx::ToggleWorkspaceGrid");
+        for key in ["ctrl-c", "ctrl-d", "ctrl-r", "ctrl-j", "ctrl-a", "ctrl-k", "ctrl-t", "ctrl-w"] {
             assert_eq!(action(key, "GxTerm"), "", "{key} must reach the shell");
         }
         assert_eq!(action("ctrl-`", "GxTerm"), "gx::ToggleTerminal");

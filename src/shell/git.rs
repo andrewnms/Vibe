@@ -205,7 +205,7 @@ pub(super) fn branch_worktree_at(project: &Path, from: &Path, branch: &str, new:
 const BRANCH_MARK: &str = "gx-branch";
 
 /// Files a fresh checkout lacks but work in it needs to run.
-const LOCAL_FILES: [&str; 4] = [".gx/run.json", ".env", ".env.local", ".env.development.local"];
+const LOCAL_FILES: [&str; 3] = [".env", ".env.local", ".env.development.local"];
 
 /// git's own folder for a checkout (`.git/worktrees/<name>` for a worktree).
 fn admin_dir(dir: &Path) -> Option<PathBuf> {
@@ -252,8 +252,8 @@ pub(super) fn sweep_branch_worktrees_at(root: &Path, in_use: &[PathBuf]) -> Vec<
     removed
 }
 
-/// Files a fresh checkout lacks but work in it needs to run: gx's Run
-/// targets and local env files, when git doesn't track them.
+/// Files a fresh checkout lacks but work in it needs to run: local env
+/// files, when git doesn't track them.
 fn copy_local_files(project: &Path, dir: &Path) {
     for rel in LOCAL_FILES {
         let (from, to) = (project.join(rel), dir.join(rel));

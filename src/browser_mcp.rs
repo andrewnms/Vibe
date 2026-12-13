@@ -263,15 +263,12 @@ fn handle_authorized(msg: &Value, inbox: &Mutex<VecDeque<Call>>, authorization: 
             "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": NAME, "title": "gx browser and terminal", "version": env!("CARGO_PKG_VERSION")},
-            "instructions": "gx supplies tools for its visible browser, terminal drawer and Run button. \
+            "instructions": "gx supplies tools for its visible browser and terminal drawer. \
                 Call gx_search_tools with a short task description to discover relevant tool schemas, \
                 then gx_use_tool with the returned name and arguments. Search again when you need another capability. \
                 Browser refs belong to the observed element and must be refreshed after navigation or replacement. \
                 Browser actions run in order. If the user takes over or a dialog needs an answer, wait for them. \
                 To inspect the user's terminal, discover terminal_list and terminal_read. \
-                Whenever you create something runnable or change how it starts, discover run_configure \
-                and save one target per runnable part, including install/build steps and its local URL. \
-                Discover run_app to start it and check it with the browser. \
                 When computer use is on, search for desktop tools (e.g. \"desktop snapshot\", \"desktop click\") to see and operate other Mac apps: \
                 snapshot an app first, then act on the refs it returns. gx asks the user before you first touch each app.",
         })),
@@ -411,8 +408,8 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": "gx_search_tools",
-            "description": "Find gx tools for a task. Returns up to three matching tool schemas. Available capabilities include browser navigation, reading, finding controls, clicking, typing, keys, waiting for something to appear, JavaScript, screenshots, the page's console and its network requests, terminal commands and output, the project's Run button, and (when the user turns on computer use) seeing and operating other Mac apps with desktop_* tools.",
-            "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "Task or tool name, e.g. browser click, read terminal output, configure run"}}, "required": ["query"]}
+            "description": "Find gx tools for a task. Returns up to three matching tool schemas. Available capabilities include browser navigation, reading, finding controls, clicking, typing, keys, waiting for something to appear, JavaScript, screenshots, the page's console and its network requests, terminal commands and output, and (when the user turns on computer use) seeing and operating other Mac apps with desktop_* tools.",
+            "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "Task or tool name, e.g. browser click, read terminal output"}}, "required": ["query"]}
         }),
         json!({
             "name": "gx_use_tool",
@@ -530,24 +527,6 @@ pub(crate) fn catalog() -> Vec<Value> {
                 }),
                 &[],
             ),
-        }),
-        json!({
-            "name": "run_configure",
-            "description": "Add or update a target on gx's Run button, which runs the project in one click. Call it whenever you create something runnable or change how it starts, once per thing that can be run (e.g. \"Web\" for a Vite server and \"Mac app\" for a desktop app): with one target the button runs it, with several it shows a menu. Give ONE shell command per target, run from the project folder, that gets it running from a fresh checkout, install or build steps included (e.g. `npm install && npm run dev`, `swift run`, `cargo run`). If it serves a web page, give its local URL so gx opens it in the browser panel. Saving a name that exists replaces it; remove=true deletes it. Saved in .gx/run.json.",
-            "inputSchema": obj(
-                json!({
-                    "name": {"type": "string", "description": "Short name shown in the menu, e.g. \"Web\", \"Mac app\", \"API\" (default \"App\")"},
-                    "command": {"type": "string", "description": "Shell command that starts it"},
-                    "url": {"type": "string", "description": "Local address it serves, e.g. http://localhost:5173 (omit if none)"},
-                    "remove": {"type": "boolean", "description": "Delete this target instead"}
-                }),
-                &["name"],
-            ),
-        }),
-        json!({
-            "name": "run_app",
-            "description": "Start a Run target exactly as the user's Run button does: it runs in its own terminal tab (restarting if already running), and its URL opens in the browser panel once it answers. With a name, waits a few seconds and returns its output; without one, starts every target.",
-            "inputSchema": obj(json!({"name": {"type": "string", "description": "Target to start (default: all)"}}), &[]),
         }),
         json!({
             "name": "terminal_run",

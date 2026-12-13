@@ -497,8 +497,7 @@ impl Gx {
         if self.link_menu.take().is_some() {
             return;
         }
-        if self.model_menu || (self.sidebar && !self.history_docked()) || self.mode_menu || self.access_menu || self.run.menu {
-            self.run.menu = false;
+        if self.model_menu || (self.sidebar && !self.history_docked()) || self.mode_menu || self.access_menu {
             self.access_menu = false;
             self.model_menu = false;
             self.mode_menu = false;

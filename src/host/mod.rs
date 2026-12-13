@@ -11,7 +11,6 @@ mod index;
 pub(crate) mod ipc;
 mod journal;
 pub(crate) mod pairing;
-pub(crate) mod preview;
 mod project;
 mod pty;
 pub(crate) mod workspace;
@@ -212,7 +211,6 @@ pub(crate) fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
         local,
         published: std::collections::HashMap::new(),
         job_marks: std::collections::HashMap::new(),
-        preview_mark: Vec::new(),
         desktop_mark: 0,
         config_mark: 0,
         theme_mark: None,
@@ -376,7 +374,6 @@ struct State {
     /// Each conversation's revision and list summary as last announced.
     published: std::collections::HashMap<String, (u64, (String, usize, usize))>,
     job_marks: std::collections::HashMap<String, (bool, usize, Vec<u8>)>,
-    preview_mark: Vec<(String, String)>,
     desktop_mark: usize,
     /// The sum of every conversation's `config_rev` as last announced.
     config_mark: u64,
@@ -437,13 +434,6 @@ impl State {
                 }
                 self.job_marks.insert(job.id.clone(), signature);
             }
-        }
-        let previews = preview::signature();
-        if previews != self.preview_mark {
-            for (project, _) in previews.iter().chain(&self.preview_mark) {
-                topics.push(format!("previews:{project}"));
-            }
-            self.preview_mark = previews;
         }
         let configs: u64 = self.chats.iter().map(|chat| chat.config_rev).sum();
         if configs != self.config_mark {
@@ -728,7 +718,8 @@ impl State {
                 }
                 Ok(job.view(true))
             }
-            "previews.list" => Ok(preview::list(&project.id)),
+            // ponytail: preview sharing went with the Run button; older phones still ask.
+            "previews.list" => Ok(json!([])),
             "git.switch" => {
                 let reply = git::switch(&project.root, field(params, "branch")?, params["create"] == true)?;
                 changes::bump_all([format!("git:{}", project.id), "projects".into()]);

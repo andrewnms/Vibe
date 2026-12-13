@@ -127,9 +127,8 @@ cargo test --locked -- --test-threads=1
 | :-- | :-- |
 | 🤖 [Agents](docs/agents.md) | 🧩 [Extensions](docs/extensions.md) |
 | ⌨️ [Automation (CLI, socket, MCP)](docs/automation.md) | 🖱️ [Computer use](docs/computer-use.md) |
-| 🔗 [Sharing a preview](docs/sharing.md) | 📱 [Mobile app](docs/mobile.md) · [Vibe Host](docs/host.md) |
-| 📡 [Protocol](docs/protocol.md) | 💻 [Platforms and building](docs/platforms.md) |
-| 🚀 [Releasing](RELEASING.md) | |
+| 📱 [Mobile app](docs/mobile.md) · [Vibe Host](docs/host.md) | 📡 [Protocol](docs/protocol.md) |
+| 💻 [Platforms and building](docs/platforms.md) | 🚀 [Releasing](RELEASING.md) |
 
 <details>
 <summary><b>🗂️ Repository layout</b></summary>

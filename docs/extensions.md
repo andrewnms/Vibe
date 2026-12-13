@@ -162,7 +162,7 @@ Then add the server to gx, start a new conversation, and ask the agent to use th
 
 ## The built-in browser tools
 
-gx's own server, `gx-browser`, lets the agent use the browser panel, terminal drawer and Run button. It advertises two tools to keep the agent's context small.
+gx's own server, `gx-browser`, lets the agent use the browser panel and terminal drawer. It advertises two tools to keep the agent's context small.
 
 - `gx_search_tools` takes a task description or tool name and returns up to three matching tool schemas.
 - `gx_use_tool` invokes a discovered tool by its exact `name` and `arguments`.
