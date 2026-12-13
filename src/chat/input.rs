@@ -122,19 +122,8 @@ impl Gx {
         let Some(choice) = c.choices.get(ix.unwrap_or(c.selected)).cloned() else { return false };
         let range = c.range.start..c.range.end.min(self.editor.text.len());
         match choice.kind {
-            Kind::Command if range.start == 0 => {
-                self.editor.select_range(range);
-                self.editor.insert(&choice.insert);
-            }
-            // Agents only read a command at the very start, so one picked
-            // mid-sentence moves there and the caret stays at the end.
-            Kind::Command => {
-                self.remove_token(range);
-                let rest = self.editor.text.trim().to_string();
-                self.editor.set_text(&format!("{}{rest}", choice.insert));
-                let end = self.editor.text.len();
-                self.editor.move_to(end);
-            }
+            // A command stays where it was typed, as plain text.
+            Kind::Command => self.editor.insert_word(range, choice.insert.trim_end()),
             // A skill becomes a chip; its instructions go along when sent.
             Kind::Skill => {
                 let name = choice.label.clone();
@@ -224,10 +213,21 @@ impl Gx {
                 short
             }
         });
-        self.editor.select_range(range);
-        self.editor.insert(&format!("{token} "));
+        self.editor.insert_word(range, &token);
         if existing.is_none() {
-            self.mentions.push(Mention { token, kind, target, text });
+            self.mentions.push(Mention { token, kind, target, text, image: None });
+        }
+    }
+
+    /// Put an image in the text at the caret as a plain `[name]` token. It
+    /// goes with the message while the token is there.
+    pub(crate) fn insert_image(&mut self, image: Attachment) {
+        let mention = Mention::image(image);
+        let (start, end) = self.editor.selection_range();
+        self.editor.insert_word(start..end, &mention.token);
+        // ponytail: same name means same image (pasted ones are numbered).
+        if !self.mentions.iter().any(|m| m.token == mention.token) {
+            self.mentions.push(mention);
         }
     }
 
@@ -244,6 +244,11 @@ impl Gx {
                 let before_ok = start == 0 || text[..start].ends_with([' ', '\n']);
                 let after_ok = end == text.len() || text[end..].starts_with([' ', '\n']);
                 if !before_ok || !after_ok || out.iter().any(|c| c.range.start < end && start < c.range.end) {
+                    continue;
+                }
+                // An image token looks like plain text but deletes as one piece.
+                if m.image.is_some() {
+                    out.push(editor::Chip { range: start..end, icon: None, bg: gpui::transparent_black(), text: ink });
                     continue;
                 }
                 if m.kind == Kind::Skill {
@@ -280,18 +285,22 @@ impl Gx {
         self.prompt_chips().into_iter().map(|c| c.range).find(|r| r.end == cursor || (r.end + 1 == cursor && self.editor.text[r.end..].starts_with(' ')))
     }
 
-    /// The prompt as the agent should read it: chip tokens become paths or
-    /// chat titles, and the chips' files and chats become attachments.
-    pub(crate) fn expand_mentions(&mut self, text: &str) -> (String, Vec<Attachment>) {
+    /// The prompt as the agent should read it: file and chat tokens become
+    /// paths or chat titles; skill and image tokens stay as typed. Each
+    /// token still in the text brings its attachment along.
+    pub(crate) fn expand_mentions(mentions: Vec<Mention>, text: &str, workspace: &std::path::Path) -> (String, Vec<Attachment>) {
         let mut out = text.to_string();
         let mut extra = Vec::new();
-        for m in std::mem::take(&mut self.mentions) {
+        for m in mentions {
             if !out.contains(m.token.as_str()) {
+                continue;
+            }
+            if let Some(image) = m.image {
+                extra.push(image);
                 continue;
             }
             match m.kind {
                 Kind::Skill => {
-                    out = out.replace(m.token.as_str(), &format!("(use the \"{}\" skill)", m.target));
                     if let Some(t) = m.text {
                         extra.push(Attachment::Text { name: format!("Skill \"{}\"", m.target), text: t });
                     }
@@ -313,7 +322,7 @@ impl Gx {
                 }
                 _ => {
                     let path = PathBuf::from(&m.target);
-                    let rel = compose::relative(&self.workspace, &path);
+                    let rel = compose::relative(workspace, &path);
                     let rel = if m.kind == Kind::Folder { format!("{rel}/") } else { rel };
                     out = out.replace(m.token.as_str(), &format!("@{rel}"));
                     // Files are picked up from the @path; folders and images are attached here.
@@ -411,7 +420,7 @@ impl Gx {
     pub(crate) fn add_attachments(&mut self, paths: &[PathBuf]) {
         for p in paths {
             match Attachment::from_path(p) {
-                // Dropped or pasted files join the text as chips; images stay as thumbnails.
+                // Dropped or pasted files join the text as chips; images as `[name]`.
                 Some(Attachment::File { .. }) if self.remote_host.is_some() => {
                     self.show_flash("Use a path on the remote host in your prompt.");
                 }
@@ -419,14 +428,9 @@ impl Gx {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     let rel = compose::relative(&self.workspace, &path);
                     let at = self.editor.cursor();
-                    let needs_space = at > 0 && !self.editor.text[..at].ends_with([' ', '\n']);
-                    if needs_space {
-                        self.editor.insert(" ");
-                    }
-                    let at = self.editor.cursor();
                     self.insert_mention(at..at, &format!("@{name}"), &format!("@{rel}"), Kind::File, path.to_string_lossy().into_owned(), None);
                 }
-                Some(a) => self.attachments.push(a),
+                Some(a) => self.insert_image(a),
                 None => {}
             }
         }
@@ -476,10 +480,9 @@ impl Gx {
         let images = if images.is_empty() { compose::mac_pasteboard::images() } else { images };
         if !images.is_empty() {
             for image in images {
-                let n = self.attachments.len() + 1;
                 let ext = image.format.mime_type().rsplit(['/', '\\']).next().unwrap_or("png").replace("svg+xml", "svg");
-                self.attachments.push(Attachment::Image {
-                    name: format!("Pasted image {n}.{ext}"),
+                self.insert_image(Attachment::Image {
+                    name: pasted_image_name(&self.mentions, &ext),
                     image: std::sync::Arc::new(image),
                 });
             }
