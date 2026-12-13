@@ -64,14 +64,10 @@ impl Gx {
 impl Gx {
     pub fn open_settings(&mut self) {
         self.dismiss_file_menu();
-        self.browser.release_focus();
+        self.reels.release_focus();
         self.term.focused = false;
         self.reload_mcp();
         self.settings = true;
-        self.exts.open = false;
-        self.cookie_import.open = false;
-        self.ext_panels.focused = false;
-        self.ext_panels.refresh_installed();
         self.agent_reg.open = false;
         self.palette = None;
     }
@@ -92,14 +88,12 @@ impl Gx {
 }
 
 impl Gx {
-    pub(super) fn set_builtin_browser(&mut self, on: bool) {
-        self.mcp_state.disabled.retain(|d| d != crate::chat::BUILTIN_BROWSER);
+    pub(super) fn set_builtin_terminal(&mut self, on: bool) {
+        self.mcp_state.disabled.retain(|d| d != crate::chat::BUILTIN_TERMINAL);
         if !on {
-            self.mcp_state.disabled.push(crate::chat::BUILTIN_BROWSER.to_string());
+            self.mcp_state.disabled.push(crate::chat::BUILTIN_TERMINAL.to_string());
         }
         self.mcp_state.save();
-        if let Some(server) = &self.browser_mcp { server.set_browser_enabled(on); }
-        if !on { self.browser.cancel_calls("Browser access was disabled"); }
     }
 
     pub(super) fn toggle_mcp(&mut self, ix: usize, on: bool) {

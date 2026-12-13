@@ -5,6 +5,7 @@
 //! bytes a terminal would send.
 
 mod drawer;
+pub(crate) mod mcp;
 mod grid;
 mod keys;
 mod panes;
@@ -48,7 +49,7 @@ use gpui::{
 use serde_json::Value;
 
 use crate::{
-    browser_mcp::Call,
+    terminal::mcp::Call,
     compose::Attachment,
     theme::{self, px, rgb, rgba},
     chat::Gx,

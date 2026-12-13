@@ -4,7 +4,6 @@
 //! Git runs as the `git` command in the background; the panel polls it
 //! while it's open so the lists follow the agent's edits.
 
-mod automation;
 mod branches;
 mod code_edit;
 mod commit_message;

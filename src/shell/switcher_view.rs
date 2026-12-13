@@ -159,11 +159,6 @@ impl Shell {
         let open_machine = self.machine.clone();
         let local = open_machine.is_none();
         let open_label = if local { "Open folder…" } else { "Open remote folder…" };
-        // Free space on this Mac, at a glance; amber, then red, as it runs out.
-        let disk = local
-            .then(|| crate::platform::home_dir().and_then(|h| crate::storage::disk_space(&h)))
-            .flatten()
-            .filter(|d| d.0 > 0);
         let footer = div()
             .flex()
             .flex_col()
@@ -179,22 +174,6 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .when(local, |row| {
-                        let (free_text, free_color) = match disk {
-                            Some((total, free)) => {
-                                let frac = free as f32 / total as f32;
-                                (format!("{} free", crate::storage::format_bytes(free)), if frac < 0.1 { DANGER } else if frac < 0.2 { AMBER } else { MUTED })
-                            }
-                            None => ("Storage".into(), MUTED),
-                        };
-                        row.child(
-                            footer_button("open-storage".into(), false)
-                                .gap_1p5()
-                                .child(line_icon("icons/disk.svg", free_color))
-                                .child(div().text_color(rgb(free_color)).child(free_text))
-                                .on_click(cx.listener(|this, _, window, cx| this.open_storage(window, cx))),
-                        )
-                    })
                     .child(div().flex_1())
                     .when(local, |row| {
                         row.child(

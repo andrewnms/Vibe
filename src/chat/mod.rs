@@ -2,7 +2,6 @@
 //! to the agent over ACP, and how it draws.
 
 mod agent;
-mod automation;
 mod chrome;
 mod controls;
 pub(crate) mod format;
@@ -48,12 +47,12 @@ use crate::{
     acp::{Acp, Agent, AuthMethod, Incoming, AUTH_REQUIRED},
     actions::*,
     app_state::*,
-    blank_workspace, browser, browser_mcp,
+    blank_workspace,
     compose::{self, Attachment, Completion, Kind, Trigger},
-    cookie_import, docks,
+    docks,
     editor::{self, Editor, EditorHost, PromptElement, Unit},
-    ext_panel, extensions, file_icons, inbox, keymap, mcp, md, media, open_main_window, panels,
-    registry, remote, run, select, session, shell, swipe, terminal,
+    file_icons, inbox, keymap, mcp, md, media, open_main_window, panels,
+    reels, registry, remote, run, select, session, shell, swipe, terminal,
     theme::{self, px, rgb, rgba, Appearance},
     themes,
     ui::*,
@@ -95,9 +94,7 @@ pub enum PaneKind {
     Changes,
     Diff(crate::workbench::Change),
     Terminal,
-    Browser,
-    Extensions,
-    Extension(String),
+    Reels,
 }
 
 impl PaneKind {
@@ -219,10 +216,7 @@ pub(crate) struct Gx {
     pub(crate) query: Editor,
     pub(crate) settings: bool,
     pub(crate) settings_section: usize,
-    /// The Extensions panel, shown in the settings overlay's place.
-    pub(crate) exts: extensions::Panel,
-    pub(crate) ext_panels: ext_panel::Panels,
-    pub(crate) cookie_import: cookie_import::Dialog,
+    pub(crate) reels: reels::Reels,
     pub(crate) agent_reg: registry::Panel,
     pub(crate) editor_settings: workbench::EditorSettings,
     pub(crate) code_search: panels::CodeSearch,
@@ -243,16 +237,12 @@ pub(crate) struct Gx {
     /// Which remote MCP transports the agent accepts (stdio always works).
     pub(crate) mcp_http: bool,
     pub(crate) mcp_sse: bool,
-    /// Open "Allow the agent to use <app>?" questions: id → where the answer goes.
-    pub(crate) desktop_asks: HashMap<u64, std::sync::mpsc::Sender<Result<String, String>>>,
-    pub(crate) next_desktop_ask: u64,
     pub(crate) _subscriptions: Vec<gpui::Subscription>,
     /// A notification to post once this batch of messages is handled.
     pub(crate) pending_notice: Option<(String, String)>,
-    pub(crate) browser: browser::Browser,
     /// The changes / files side panel.
     pub(crate) bench: workbench::Workbench,
-    /// Width of the side panel (browser or workbench) once dragged, in points.
+    /// Width of the side panel once dragged, in points.
     /// Where the tools sit, and the docks' sizes.
     pub(crate) docks: docks::Docks,
     /// A chat pane from Split: only a conversation, inside its workspace's
@@ -287,8 +277,8 @@ pub(crate) struct Gx {
     pub(crate) term: terminal::Terminal,
     pub(crate) remote: panels::RemotePicker,
     pub(crate) run: run::Runner,
-    /// The built-in MCP server that lets the agent use the browser.
-    pub(crate) browser_mcp: Option<browser_mcp::Server>,
+    /// The built-in MCP server that lets the agent use the terminal.
+    pub(crate) terminal_mcp: Option<terminal::mcp::Server>,
 
     pub(crate) sidebar: bool,
     /// The history's filter menu is open.

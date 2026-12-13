@@ -6,6 +6,7 @@
 pub(crate) mod acp_client;
 pub(crate) mod command;
 pub(crate) mod ipc;
+pub(crate) mod protocol;
 pub(crate) mod workspace;
 
 use std::{

@@ -192,7 +192,7 @@ pub(super) fn build_tree(paths: &[&str]) -> Vec<Node> {
     root
 }
 
-/// Fold chains of folders that hold only one folder ("examples/ios-simulator").
+/// Fold chains of folders that hold only one folder ("src/main/java").
 pub(super) fn compact(nodes: Vec<Node>) -> Vec<Node> {
     nodes
         .into_iter()

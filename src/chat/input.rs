@@ -47,12 +47,8 @@ impl Gx {
     pub(crate) fn ed(&mut self) -> &mut Editor {
         if self.palette.is_some() {
             &mut self.query
-        } else if self.cookie_import_shown() {
-            &mut self.cookie_import.filter
         } else if self.settings && self.picker.editing_hex {
             &mut self.picker.hex
-        } else if self.browser.editing_address {
-            &mut self.browser.address
         } else if self.bench.editing_message {
             &mut self.bench.message
         } else if self.bench.field_ref().is_some() {
@@ -66,7 +62,7 @@ impl Gx {
 
     /// Whether typing goes to a one-line field in a side panel rather than the prompt.
     pub(crate) fn side_input(&self) -> bool {
-        self.browser.editing_address || self.bench.editing_message || self.bench.editing_code || self.bench.field_ref().is_some() || (self.settings && self.picker.editing_hex) || self.cookie_import_shown()
+        self.bench.editing_message || self.bench.editing_code || self.bench.field_ref().is_some() || (self.settings && self.picker.editing_hex)
     }
 
     /// Show `/command` or `@file` suggestions for the token under the cursor.
@@ -193,7 +189,6 @@ impl Gx {
             "changes" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Changes)),
             "files" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Files)),
             "terminal" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Terminal)),
-            "browser" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Browser)),
             "export" => self.export(cx),
             "settings" => self.open_settings(),
             _ => {}
@@ -554,7 +549,6 @@ impl Gx {
 
     pub(crate) fn on_mouse_down_input(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus);
-        self.browser.editing_address = false;
         self.bench.blur();
         self.selection.clear();
         let ix = self.editor.index_for_mouse(ev.position);
@@ -702,15 +696,11 @@ impl EntityInputHandler for Gx {
         Some(self.ed().ime_selection())
     }
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
-        if self.terminal_has_focus() || self.browser_has_focus() || self.ext_has_focus() {
+        if self.terminal_has_focus() || self.reels_has_focus() {
             return None;
         }
         if self.palette.is_some() {
             self.query.ime_marked()
-        } else if self.cookie_import_shown() {
-            self.cookie_import.filter.ime_marked()
-        } else if self.browser.editing_address {
-            self.browser.address.ime_marked()
         } else if self.bench.editing_message {
             self.bench.message.ime_marked()
         } else if let Some(f) = self.bench.field_ref() {
@@ -725,7 +715,7 @@ impl EntityInputHandler for Gx {
         self.ed().ime_unmark();
     }
     fn replace_text_in_range(&mut self, r: Option<Range<usize>>, text: &str, _: &mut Window, cx: &mut Context<Self>) {
-        if self.terminal_insert_text(text) || self.browser_insert_text(text) || self.ext_insert_text(text) {
+        if self.terminal_insert_text(text) {
             cx.notify();
             return;
         }
@@ -749,7 +739,7 @@ impl EntityInputHandler for Gx {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.terminal_has_focus() || self.browser_has_focus() || self.ext_has_focus() {
+        if self.terminal_has_focus() || self.reels_has_focus() {
             return;
         }
         self.ed().ime_replace_and_mark(r, text, sel);

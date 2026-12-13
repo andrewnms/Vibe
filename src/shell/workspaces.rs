@@ -46,7 +46,6 @@ impl Shell {
             _saver: Vec::new(),
             _save_loop: None,
             _watch_loop: None,
-            storage: Default::default(),
             swipe: Default::default(),
             arrow: None,
             arrow_fades: 0,
@@ -236,10 +235,6 @@ impl Shell {
                                 chat.theme_sent = (*appearance, *palette);
                             });
                         }
-                    }
-                    ShellEvent::OpenStorage => {
-                        this.set_focus(id, window, cx);
-                        this.open_storage(window, cx);
                     }
                 }
                 cx.notify();

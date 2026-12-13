@@ -72,7 +72,7 @@ impl Render for Shell {
         for old in self.retired.drain(..) {
             let _ = window.drop_image(old);
         }
-        self.overlay_drawn = self.switcher || self.cycler.is_some() || self.inbox.is_some() || self.storage.open;
+        self.overlay_drawn = self.switcher || self.cycler.is_some() || self.inbox.is_some();
         self.attention = self.attention_count(cx);
         let attention = self.attention;
         let inbox_shown = self.inbox.is_some();
@@ -104,7 +104,7 @@ impl Render for Shell {
                 child.settings && (gx.chat_tree.contains(*id) || gx.floating_chats.iter().any(|f| f.id == *id && !f.minimized))
             })
         });
-        let covered = self.switcher || self.cycler.is_some() || self.storage.open || settings_open;
+        let covered = self.switcher || self.cycler.is_some() || settings_open;
         let mut root = div().size_full().relative().bg(rgba(0x00000012)).child(self.swipe_watcher(cx));
         for (id, r) in &panes {
             let Some(v) = self.view(*id) else { continue };
@@ -150,7 +150,7 @@ impl Render for Shell {
             if !shown.contains(&v.id) && v.gx.read(cx).shown {
                 v.gx.update(cx, |gx, _| {
                     gx.shown = false;
-                    gx.browser.hide();
+                    gx.reels.hide();
                 });
             }
         }
@@ -254,9 +254,6 @@ impl Render for Shell {
         }
         if self.inbox.is_some() {
             root = root.child(self.render_inbox(window, cx));
-        }
-        if self.storage.open {
-            root = root.child(gpui::deferred(self.render_storage(window, cx)).with_priority(OVERLAY_PRIORITY));
         }
         if let Some(alert) = self.render_agent_alert(cx) {
             root = root.child(gpui::deferred(alert).with_priority(6));

@@ -300,7 +300,6 @@ impl Gx {
                         }
                         this.bench.editing_message = false;
                         this.bench.editing_code = false;
-                        this.browser.editing_address = false;
                         this.picker.editing_hex = true;
                         this.picker.hex.select_all();
                         this.touch_caret();

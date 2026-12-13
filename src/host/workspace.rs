@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::json;
 
-use crate::{automation::protocol, workbench::FileChange};
+use super::protocol;
+use crate::workbench::FileChange;
 
 #[cfg(not(test))]
 use super::ipc;

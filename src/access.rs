@@ -5,8 +5,7 @@
 //! gx answers those itself when the conversation's access allows the kind
 //! of action. Agents that have permission modes of their own (Claude Code,
 //! Codex, Gemini) are set with their mode picker instead, and gx leaves
-//! their requests to you. gx's own questions (controlling other apps with
-//! computer use) always ask.
+//! their requests to you.
 //!
 //! Saved in ~/.gx/access.json:
 //! `{"projects": {"/path": "edits"}, "sessions": {"id": "full"}}`.

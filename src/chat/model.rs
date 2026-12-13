@@ -4,8 +4,8 @@
 use super::*;
 pub(crate) use crate::engine::model::*;
 
-/// How the built-in browser server is recorded when you turn it off.
-pub(crate) const BUILTIN_BROWSER: &str = "builtin:gx-browser";
+/// How the built-in terminal server is recorded when you turn it off.
+pub(crate) const BUILTIN_TERMINAL: &str = "builtin:gx-terminal";
 
 pub(crate) const FADE: usize = 28;
 

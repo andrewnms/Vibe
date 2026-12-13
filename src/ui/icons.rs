@@ -9,7 +9,6 @@ pub(crate) const NEW_CHAT_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg"
 pub(crate) const CLOCK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>"#;
 
 pub(crate) const BRANCH_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6"/><path d="M18 9.2c0 4.3-6 3.6-11 7.6"/></svg>"#;
-pub(crate) const DISK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="13" width="17" height="6.5" rx="2"/><path d="M5 13l2.2-6.6a2 2 0 0 1 1.9-1.4h5.8a2 2 0 0 1 1.9 1.4L19 13"/><path d="M16.5 16.25h.01"/></svg>"#;
 pub(crate) const FILES_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>"#;
 pub(crate) const CHAT_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/></svg>"#;
 pub(crate) const SLASH_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M14 8l-4 8"/></svg>"#;
@@ -28,10 +27,9 @@ pub(crate) const GRIP_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" vie
 pub(crate) const UPDATE_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 10.8L12 15.2l4.5-4.4"/><path d="M5 19.5h14"/></svg>"#;
 pub(crate) const BACK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>"#;
 pub(crate) const RELOAD_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>"#;
-pub(crate) const GLOBE_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></svg>"#;
 
-pub(crate) const EXTENSIONS_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5a2 2 0 0 1 4 0V6h3.5a1.5 1.5 0 0 1 1.5 1.5V11h-1.5a2 2 0 0 0 0 4H19v3.5a1.5 1.5 0 0 1-1.5 1.5H14v-1.5a2 2 0 0 0-4 0V20H6.5A1.5 1.5 0 0 1 5 18.5V15h1.5a2 2 0 0 0 0-4H5V7.5A1.5 1.5 0 0 1 6.5 6H10z"/></svg>"#;
 
+pub(crate) const REELS_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 8.5v7l6-3.5z"/></svg>"#;
 pub(crate) const PIN_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6"/><path d="M10 4v5.5L7 13.5h10L14 9.5V4"/><path d="M12 13.5V20"/></svg>"#;
 pub(crate) const PINNED_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6"/><path d="M10 4v5.5L7 13.5h10L14 9.5V4z" fill="black"/><path d="M12 13.5V20"/></svg>"#;
 pub(crate) const SYNC_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10a7.5 7.5 0 0 1 13.4-3.2L19.5 9"/><path d="M19.5 4.5V9H15"/><path d="M19.5 14a7.5 7.5 0 0 1-13.4 3.2L4.5 15"/><path d="M4.5 19.5V15H9"/></svg>"#;
@@ -62,7 +60,6 @@ impl AssetSource for Assets {
             "icons/new-chat.svg" => Some(Cow::Borrowed(NEW_CHAT_SVG.as_bytes())),
             "icons/branch.svg" => Some(Cow::Borrowed(BRANCH_SVG.as_bytes())),
             "icons/files.svg" => Some(Cow::Borrowed(FILES_SVG.as_bytes())),
-            "icons/disk.svg" => Some(Cow::Borrowed(DISK_SVG.as_bytes())),
             "icons/chat.svg" => Some(Cow::Borrowed(CHAT_SVG.as_bytes())),
             "icons/slash.svg" => Some(Cow::Borrowed(SLASH_SVG.as_bytes())),
             "icons/inbox.svg" => Some(Cow::Borrowed(INBOX_SVG.as_bytes())),
@@ -178,8 +175,7 @@ impl AssetSource for Assets {
             "icons/workspaces.svg" => Some(Cow::Borrowed(WORKSPACES_SVG.as_bytes())),
             "icons/back.svg" => Some(Cow::Borrowed(BACK_SVG.as_bytes())),
             "icons/reload.svg" => Some(Cow::Borrowed(RELOAD_SVG.as_bytes())),
-            "icons/globe.svg" => Some(Cow::Borrowed(GLOBE_SVG.as_bytes())),
-            "icons/extensions.svg" => Some(Cow::Borrowed(EXTENSIONS_SVG.as_bytes())),
+            "icons/reels.svg" => Some(Cow::Borrowed(REELS_SVG.as_bytes())),
             "icons/pin.svg" => Some(Cow::Borrowed(PIN_SVG.as_bytes())),
             "icons/pinned.svg" => Some(Cow::Borrowed(PINNED_SVG.as_bytes())),
             "icons/sync.svg" => Some(Cow::Borrowed(SYNC_SVG.as_bytes())),
@@ -191,7 +187,6 @@ impl AssetSource for Assets {
                     format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#333333" stroke-width="2" stroke-dasharray="{dash} 50.265" transform="rotate(-90 10 10)"/></svg>"##).into_bytes().into()
                 })
             },
-            p if p.starts_with(crate::ext_panel::ICON_ASSET) => crate::ext_panel::icon_asset(p).map(Cow::Owned),
             _ => None,
         })
     }

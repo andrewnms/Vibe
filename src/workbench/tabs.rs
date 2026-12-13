@@ -109,9 +109,7 @@ impl Gx {
     }
 
     pub(crate) fn save_on_tab_switch(&mut self) {
-        self.browser.editing_address = false;
-        self.browser.release_focus();
-        self.ext_panels.release_focus();
+        self.reels.release_focus();
         self.term.focused = false;
         self.bench.file.code.ime_unmark();
         if self.bench.file.remote_save.is_some() && self.bench.file.dirty() {
@@ -165,7 +163,7 @@ impl Gx {
         self.bench.replace_open = false;
         self.bench.doc = Some(Doc::File);
         self.bench.last_disk_check = None;
-        self.browser.release_focus();
+        self.reels.release_focus();
         self.term.focused = false;
         self.bench.editing_code = self.bench.file.viewing.as_ref().is_some_and(|file| file.note.is_none())
             && !self.bench.file.markdown_preview;

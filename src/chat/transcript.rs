@@ -274,8 +274,8 @@ impl Gx {
         row(el, None)
     }
 
-    /// A link opens a small menu: in gx's browser, in the default browser,
-    /// or copied. ⌘-click keeps the old shortcut to the default browser.
+    /// A link opens a small menu: in the default browser, or copied.
+    /// ⌘-click opens it in the default browser straight away.
     pub(crate) fn open_link(&mut self, url: &str, external: bool, position: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
         if let Some(path) = file_link_path(url, &self.workspace) {
             self.open_link_file(&path, cx);
@@ -300,8 +300,7 @@ impl Gx {
     /// The link menu itself, opened where the link was clicked.
     pub(crate) fn render_link_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let menu = self.link_menu.as_ref()?;
-        let web = menu.url.starts_with("http://") || menu.url.starts_with("https://");
-        let mut panel = menu_panel()
+        let panel = menu_panel()
             .id("link-menu")
             .w(px(190.))
             .occlude()
@@ -310,15 +309,7 @@ impl Gx {
                 cx.notify();
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, cx| cx.stop_propagation()));
-        if web {
-            panel = panel.child(menu_row("link-open-app".into(), false).child("Open in app").on_click(cx.listener(|this, _, _, cx| {
-                if let Some(menu) = this.link_menu.take() {
-                    this.show_in_browser(&menu.url, cx);
-                }
-                cx.notify();
-            })));
-        }
-        panel = panel
+        let panel = panel
             .child(menu_row("link-open-browser".into(), false).child("Open").on_click(cx.listener(|this, _, _, cx| {
                 if let Some(menu) = this.link_menu.take() {
                     cx.open_url(&menu.url);
@@ -333,13 +324,6 @@ impl Gx {
                 cx.notify();
             })));
         Some(gpui::deferred(gpui::anchored().position(menu.position).snap_to_window().child(panel)).with_priority(2).into_any_element())
-    }
-
-    /// Open `url` in the browser panel; a split-off chat uses its workspace's.
-    pub(crate) fn show_in_browser(&mut self, url: &str, cx: &mut Context<Self>) {
-        if !self.on_host(cx, |host, _| host.open_browser(Some(url))) {
-            self.open_browser(Some(url));
-        }
     }
 
     pub(crate) fn open_link_file(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {

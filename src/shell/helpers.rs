@@ -92,19 +92,8 @@ pub(super) fn footer_button(id: ElementId, primary: bool) -> gpui::Stateful<gpui
 pub(super) const CARD_W: f32 = 232.;
 pub(super) const CARD_H: f32 = 146.;
 
-/// A small picture of a workspace: its browser page when that's open,
-/// else the latest exchange of its conversation.
+/// A small picture of a workspace: the latest exchange of its conversation.
 pub(super) fn card_preview(g: &Gx) -> AnyElement {
-    if g.browser.open {
-        if let Some(frame) = g.browser.snapshot() {
-            return gpui::img(gpui::ImageSource::Render(frame))
-                .absolute()
-                .inset_0()
-                .size_full()
-                .object_fit(gpui::ObjectFit::Cover)
-                .into_any_element();
-        }
-    }
     let mut page = div().size_full().flex().flex_col().gap(px(5.)).px(px(9.)).pt(px(8.)).pb(px(36.)).overflow_hidden();
     let Some(turn) = g.conv.turns.iter().rev().find(|t| !t.prompt.trim().is_empty() || !t.items.is_empty()) else {
         return page

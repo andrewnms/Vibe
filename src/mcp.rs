@@ -318,15 +318,10 @@ mod tests {
     }
 
     #[test]
-    fn docs_examples_parse() {
-        // The configs shown in docs/extensions.md.
+    fn home_paths_expand() {
         let home = crate::platform::home_dir().unwrap().to_string_lossy().into_owned();
         let notes = parse(r#"{"mcpServers": {"notes": {"command": "python3", "args": ["~/gx-extensions/notes/server.py"]}}}"#, Source::Global).unwrap().0;
         assert!(matches!(&notes[0].spec, Spec::Stdio { args, .. } if args[0] == PathBuf::from(&home).join("gx-extensions/notes/server.py").to_string_lossy()));
-        let docs = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/extensions.md")).unwrap();
-        let block = docs.split("```json").nth(2).and_then(|b| b.split("```").next()).unwrap();
-        let servers = parse(block, Source::Global).unwrap().0;
-        assert_eq!(servers.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["local-tool", "remote-tool"]);
     }
 
     #[test]

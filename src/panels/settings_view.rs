@@ -4,12 +4,6 @@ use super::*;
 
 impl Gx {
     pub fn render_settings(&self, cx: &mut Context<Self>) -> AnyElement {
-        if self.cookie_import.open {
-            return self.render_cookie_import(cx);
-        }
-        if self.exts.open {
-            return self.render_extensions(cx);
-        }
         if self.agent_reg.open {
             return self.render_agent_registry(cx);
         }
@@ -252,76 +246,13 @@ impl Gx {
                         })),
                 ),
         );
-        // gx's own browser tools come first.
-        let on = self.builtin_browser_on();
+        // gx's own terminal tools come first.
         let detail = if matches!(self.conv.status, Status::Ready) && !self.mcp_http {
             format!("{} can't connect to it", self.conv.agent.label())
         } else {
-            "Lets the agent open, read, click and type in the browser panel".to_string()
+            "Lets the agent run commands in the terminal and read its output".to_string()
         };
-        col = col.child(
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .min_h(px(38.))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1p5()
-                                .child(div().text_color(rgb(BODY)).child("Browser"))
-                                .child(div().px_1().rounded_sm().bg(rgb(HOVER_BG)).text_size(px(10.)).text_color(rgb(MUTED)).child("built in")),
-                        )
-                        .child(div().text_size(px(11.)).text_color(rgb(FAINT)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(detail)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap_1()
-                        .child(segment("builtin-browser-on".into(), "On", on).on_click(cx.listener(|this, _, _, cx| {
-                            this.set_builtin_browser(true);
-                            cx.notify();
-                        })))
-                        .child(segment("builtin-browser-off".into(), "Off", !on).on_click(cx.listener(|this, _, _, cx| {
-                            this.set_builtin_browser(false);
-                            cx.notify();
-                        }))),
-                ),
-        );
-        // Computer use: off until turned on, and asks before touching each app.
-        let desktop_on = self.desktop_on();
-        let installed = crate::desktop::find_bin().is_some();
-        let detail = if !installed {
-            format!("Needs agent-desktop: {}", crate::desktop::INSTALL_HINT)
-        } else if matches!(self.conv.status, Status::Ready) && !self.mcp_http {
-            format!("{} can't connect to it", self.conv.agent.label())
-        } else {
-            "Lets the agent see and use other apps. It asks you before touching each one".to_string()
-        };
-        col = col.child(builtin_row("desktop", "Computer use", detail, desktop_on, cx, |this, on| {
-            save_state("desktop", if on { "on" } else { "off" });
-            this.apply_desktop_setting();
-        }));
-        if desktop_on {
-            col = col.child(builtin_row(
-                "desktop-headed",
-                "Real mouse and keyboard",
-                "Off: the agent works through accessibility only, without moving your pointer".into(),
-                self.desktop_headed(),
-                cx,
-                |this, on| {
-                    save_state("desktop_headed", if on { "on" } else { "off" });
-                    this.apply_desktop_setting();
-                },
-            ));
-        }
+        col = col.child(builtin_row("builtin-terminal", "Terminal", detail, self.builtin_terminal_on(), cx, |this, on| this.set_builtin_terminal(on)));
         if self.mcp_servers.is_empty() && self.mcp_errors.is_empty() {
             col = col.child(
                 div()
@@ -331,7 +262,6 @@ impl Gx {
                     .child("Add your own with Edit servers… Every agent gets the same tools."),
             );
         }
-        let pinned = crate::ext_panel::pinned();
         for (i, server) in self.mcp_servers.iter().enumerate() {
             let allowed = self.mcp_state.is_allowed(server, &self.workspace);
             let on = self.mcp_state.is_on(server, &self.workspace);
@@ -377,28 +307,6 @@ impl Gx {
                     }))
                     .into_any_element()
             };
-            let open = (server.source == mcp::Source::Global && self.ext_panels.installed.contains_key(&server.name)).then(|| {
-                let id = server.name.clone();
-                segment(ElementId::NamedInteger("mcp-open".into(), i as u64), "Open", false)
-                    .text_color(rgb(ACCENT))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_ext_from_card(&id, cx);
-                        cx.notify();
-                    }))
-            });
-            // Pinning puts a button for the panel in the top bar, which
-            // needs an icon: without one, Pin says how to add it.
-            let manifest = (server.source == mcp::Source::Global).then(|| self.ext_panels.installed.get(&server.name)).flatten();
-            let pin = manifest.map(|m| {
-                let id = server.name.clone();
-                let is_pinned = pinned.contains(&id);
-                segment(ElementId::NamedInteger("mcp-pin".into(), i as u64), if is_pinned { "Unpin" } else { "Pin" }, is_pinned)
-                    .when(m.icon.is_none() && !is_pinned, |d| d.text_color(rgb(FAINT)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.toggle_pin_extension(&id);
-                        cx.notify();
-                    }))
-            });
             col = col.child(
                 div()
                     .flex()
@@ -422,8 +330,6 @@ impl Gx {
                                     .child(detail),
                             ),
                     )
-                    .children(pin)
-                    .children(open)
                     .child(control),
             );
         }
@@ -436,7 +342,7 @@ impl Gx {
                     .pt_1()
                     .text_size(px(11.))
                     .text_color(rgb(FAINT))
-                    .child("Browser access turns off immediately. Other connection changes apply to your next conversation. Project servers stay off until you allow them."),
+                    .child("Connection changes apply to your next conversation. Project servers stay off until you allow them."),
             );
         }
         col.into_any_element()

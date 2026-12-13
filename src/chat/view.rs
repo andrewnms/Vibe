@@ -61,7 +61,7 @@ impl Render for Gx {
         let (left, right, bottom) = (at(docks::Side::Left), at(docks::Side::Right), at(docks::Side::Bottom));
         let side_min = if editor_pane { 120. } else { 240. };
         let side_max = if editor_pane { (pane_w / z * 0.45).max(side_min) } else { (pane_w / z - 380.).max(side_min) };
-        let default_w = browser::panel_width(pane_w) / z;
+        let default_w = (pane_w * 0.48).clamp(380., 820.) / z;
         // An editor with nothing open is just its file list; the workspace
         // puts the agent beside it rather than an empty page.
         let list_only = editor_pane && self.bench.open && self.bench.doc.is_none() && self.active_tool_tab().is_none();
@@ -326,15 +326,10 @@ impl Render for Gx {
             (Some(t), Some(h)) => Some(dock(self, docks::Side::Bottom, t, chat_w / z, h, window, cx)),
             _ => None,
         };
-        // The browser's page only streams while it's showing.
-        if !self.tool_visible(docks::Tool::Browser) {
-            self.browser.hide();
-            self.browser.editing_address = false;
-            if self.browser.page_focused { self.browser.release_focus(); }
-        }
-        if !self.tool_visible(docks::Tool::Extension) {
-            self.ext_panels.hide();
-            if self.ext_panels.focused { self.ext_panels.release_focus(); }
+        // The Reels page only plays while it's showing.
+        if !self.tool_visible(docks::Tool::Reels) {
+            self.reels.hide();
+            if self.reels.focused { self.reels.release_focus(); }
         }
         if !self.tool_visible(docks::Tool::Terminal) && !self.floating_terminal_focused() {
             self.term.focused = false;
@@ -543,7 +538,7 @@ impl Render for Gx {
                 // The outer workspace must not contribute agent editing
                 // bindings while a child pane owns the keyboard.
                 "GxHost"
-            } else if self.browser_has_focus() || self.ext_has_focus() {
+            } else if self.reels_has_focus() {
                 "GxPage"
             } else if self.terminal_has_focus() {
                 // Keys go to the shell; only app shortcuts stay.
@@ -555,8 +550,7 @@ impl Render for Gx {
                 "Gx"
             })
             .on_key_down(cx.listener(Self::terminal_key_down))
-            .on_key_down(cx.listener(Self::browser_key_down))
-            .on_key_down(cx.listener(Self::ext_key_down))
+            .on_key_down(cx.listener(Self::reels_key_down))
             .track_focus(&self.focus)
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
@@ -566,15 +560,11 @@ impl Render for Gx {
                 cx.notify();
             }))
             // A click anywhere in gx takes keyboard focus back from the page.
-            .capture_any_mouse_down(cx.listener(|this, _, window, _| {
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| {
                 // The terminal takes focus back in its own mouse-down.
                 this.term.focused = false;
-                if this.ext_panels.focused {
-                    this.ext_panels.release_focus();
-                }
-                if this.browser.open {
-                    this.browser.release_focus();
-                    window.focus(&this.focus);
+                if this.reels.focused {
+                    this.reels.release_focus();
                 }
             }))
             .children(left_el)

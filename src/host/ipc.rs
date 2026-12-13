@@ -20,10 +20,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{
-    acp::{Acp, Incoming},
-    automation::protocol,
-};
+use super::protocol;
+use crate::acp::{Acp, Incoming};
 
 #[derive(Serialize, Deserialize)]
 pub(crate) enum Launch {
@@ -157,8 +155,8 @@ pub(crate) fn connect(launch: Launch) -> io::Result<(UnixStream, BufReader<UnixS
         ));
     }
     stream.set_read_timeout(None)?;
-    // ACP messages only take this socket. Browser and terminal capabilities
-    // are requested independently by the attached desktop client.
+    // ACP messages only take this socket. Terminal capabilities are
+    // requested independently by the attached desktop client.
     Ok((stream, incoming))
 }
 
@@ -186,7 +184,7 @@ pub(crate) fn connect_host() -> io::Result<UnixStream> {
         .mode(0o600)
         .open(dir.join("desktop-host.log"))?;
     let mut child = Command::new(exe)
-        .args(["host", "serve", "--local"])
+        .args(["host", "serve"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log)

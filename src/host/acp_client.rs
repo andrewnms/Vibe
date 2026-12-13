@@ -11,7 +11,8 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{acp::Incoming, automation::protocol};
+use super::protocol;
+use crate::acp::Incoming;
 
 use super::ipc::{self, Launch};
 

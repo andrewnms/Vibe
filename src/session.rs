@@ -2,8 +2,8 @@
 //!
 //! Everything lives in ~/.gx/workspaces.json: each workspace's folder (and
 //! machine), its conversation and the split-off chats beside it, which tools
-//! were open (Changes or Files with the file being viewed, the browser's
-//! page, the terminal's tabs and the shells behind them), how the window's
+//! were open (Changes or Files with the file being viewed, the terminal's
+//! tabs and the shells behind them), how the window's
 //! panes were split, which pane
 //! had the keyboard and the order you last used them in.
 //!
@@ -17,6 +17,22 @@ use serde::{Deserialize, Serialize};
 use crate::shell::{Axis, Node};
 
 const FILE: &str = "workspaces.json";
+
+/// The pane id a retired tool's saved pane restores to, before it's dropped.
+const RETIRED: u64 = u64::MAX - 1;
+
+/// A saved pane's kind. Panes for tools this build no longer has (the
+/// browser, extensions) come back as `Agent`, which a saved pane never is,
+/// so restoring drops them instead of failing the whole file; the Reels
+/// extension's pane comes back as the built-in Reels panel.
+fn retired_panes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<crate::chat::PaneKind>, D::Error> {
+    use crate::chat::PaneKind;
+    let Some(value) = Option::<serde_json::Value>::deserialize(d)? else { return Ok(None) };
+    if value == serde_json::json!({"Extension": "reels"}) {
+        return Ok(Some(PaneKind::Reels));
+    }
+    Ok(Some(serde_json::from_value(value).unwrap_or(PaneKind::Agent)))
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -80,7 +96,7 @@ pub struct SavedChat {
     /// (a worktree on another branch) than the workspace's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<PathBuf>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "retired_panes")]
     pub pane_kind: Option<crate::chat::PaneKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pane_tools: Option<SavedTools>,
@@ -97,8 +113,6 @@ pub struct SavedTools {
     pub open_files: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diff: Option<crate::workbench::Change>,
-    pub browser_open: bool,
-    pub browser_url: Option<String>,
     pub terminal_open: bool,
     pub terminal_tabs: usize,
     /// The terminal host's ids for the shell tabs, so they reconnect.
@@ -253,7 +267,6 @@ impl crate::chat::Gx {
             Some(crate::workbench::Tab::Files) => "files".to_string(),
             _ => "changes".to_string(),
         });
-        let url = &self.browser.tab.url;
         let (terminal_ids, terminal_front, terminal_layouts) = self.kept_terminals();
         SavedTools {
             terminal_ids,
@@ -263,8 +276,6 @@ impl crate::chat::Gx {
             file: self.bench.viewing_path().map(str::to_string),
             open_files: self.editor_open_files(),
             diff: self.editor_current_diff(),
-            browser_open: self.browser.open,
-            browser_url: (!url.is_empty() && url != "about:blank").then(|| url.clone()),
             terminal_open: self.term.open,
             terminal_tabs: self.term.tab_count(),
         }
@@ -303,6 +314,11 @@ impl crate::chat::Gx {
             let mut editor_id = None;
             let mut ids = Vec::new();
             for saved in &view.chats {
+                // A pane for a tool this build no longer has: dropped below.
+                if saved.pane_kind == Some(crate::chat::PaneKind::Agent) {
+                    ids.push(RETIRED);
+                    continue;
+                }
                 let editor = saved.pane_kind.as_ref().is_some_and(|kind| kind.is_editor());
                 if editor && let Some(id) = editor_id {
                     if let Some((_, pane)) = self.split_chats.iter().find(|(pane_id, _)| *pane_id == id) {
@@ -316,15 +332,10 @@ impl crate::chat::Gx {
                 }
             }
             (self.chat_tree, self.chat_focus) = view.restore_chat_layout(&ids);
-            // Extensions once opened as a pane of its own; it's a dialog now.
-            let stale: Vec<u64> = self.split_chats.iter()
-                .filter(|(_, pane)| pane.read(cx).pane_kind == crate::chat::PaneKind::Extensions)
-                .map(|(id, _)| *id).collect();
-            for id in stale {
-                self.split_chats.retain(|(pane_id, _)| *pane_id != id);
-                self.chat_tree = self.chat_tree.clone().remove(id).unwrap_or(crate::shell::Node::Leaf(0));
-                if self.chat_focus == id { self.chat_focus = 0; }
+            if self.chat_tree.contains(RETIRED) {
+                self.chat_tree = self.chat_tree.clone().remove(RETIRED).unwrap_or(crate::shell::Node::Leaf(0));
             }
+            if self.chat_focus == RETIRED { self.chat_focus = 0; }
             if let Some(saved) = view.chat_focus.checked_sub(1).and_then(|index| view.chats.get(index)) {
                 if saved.pane_kind.as_ref().is_some_and(|kind| kind.is_editor()) {
                     if let Some((_, pane)) = self.split_chats.iter().find(|(id, _)| Some(*id) == editor_id) {
@@ -361,9 +372,6 @@ impl crate::chat::Gx {
             for _ in 0..tools.terminal_tabs.max(1) {
                 self.open_workspace_pane_saved(crate::chat::PaneKind::Terminal, None, window, cx);
             }
-        }
-        if tools.browser_open {
-            self.open_workspace_pane_saved(crate::chat::PaneKind::Browser, Some(tools.clone()), window, cx);
         }
         cx.notify();
     }
@@ -503,6 +511,14 @@ mod tests {
         let mut c = saved.clone();
         assert_eq!(c.next_step(Some("luna"), &["luna"], Some("high"), &["medium", "high"]), None);
         assert_eq!(c.next_step(Some("luna"), &["luna"], Some("high"), &["medium", "high"]), None);
+    }
+
+    #[test]
+    fn panes_of_retired_tools_still_read() {
+        let s: SavedView = serde_json::from_str(r#"{"chats":[{"pane_kind":"Browser"},{"pane_kind":{"Extension":"reels"}},{"pane_kind":"Terminal"},{}]}"#).unwrap();
+        let kinds: Vec<_> = s.chats.iter().map(|c| c.pane_kind.clone()).collect();
+        use crate::chat::PaneKind;
+        assert_eq!(kinds, [Some(PaneKind::Agent), Some(PaneKind::Reels), Some(PaneKind::Terminal), None]);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! OS integration shared by the browser, agents, terminal and workspace.
+//! OS integration shared by agents, the terminal and the workspace.
 
 use std::{
     path::{Path, PathBuf},

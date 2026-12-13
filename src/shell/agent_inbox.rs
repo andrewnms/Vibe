@@ -25,7 +25,7 @@ mod history_pane_tests {
         assert!(!history_reuses_pane(&PaneKind::Agent, false, true, false));
         assert!(!history_reuses_pane(&PaneKind::Agent, false, false, true));
         assert!(!history_reuses_pane(&PaneKind::Terminal, false, false, false));
-        assert!(!history_reuses_pane(&PaneKind::Browser, false, false, false));
+        assert!(!history_reuses_pane(&PaneKind::Reels, false, false, false));
         assert!(!history_reuses_pane(&PaneKind::File("src/main.rs".into()), false, false, false));
     }
 }

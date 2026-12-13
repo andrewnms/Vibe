@@ -16,8 +16,8 @@ impl Gx {
     }
 
     pub(crate) fn connect(&mut self) {
-        // Utility panes have their own browser and terminal state, but do not
-        // own an agent session. Connecting one would reset its browser.
+        // Utility panes have their own terminal state, but do not own an
+        // agent session.
         if self.pane_kind != PaneKind::Agent { return; }
         // Try again during a pending reconnect still reopens the conversation;
         // switching agents (which clears the session) doesn't.
@@ -26,7 +26,7 @@ impl Gx {
                 self.restore_session = Some(id);
             }
         }
-        self.reset_browser_session();
+        self.reset_tool_session();
         self.agent_connection = None;
         self.conv.acp = None;
         self.conv.pending.clear();
@@ -347,10 +347,10 @@ impl Gx {
         }
         self.reload_mcp();
         let builtin = self
-            .browser_mcp
+            .terminal_mcp
             .as_ref()
-            .filter(|_| self.mcp_http && (self.builtin_browser_on() || self.desktop_on()))
-            .map(browser_mcp::Server::to_acp);
+            .filter(|_| self.mcp_http && self.builtin_terminal_on())
+            .map(terminal::mcp::Server::to_acp);
         let workspace = blank_workspace::acp_server(&self.workspace);
         builtin
             .into_iter()
@@ -367,44 +367,15 @@ impl Gx {
             .collect()
     }
 
-    /// Computer use is off until turned on in settings.
-    pub(crate) fn desktop_on(&self) -> bool {
-        load_state("desktop").as_deref() == Some("on")
+    pub(crate) fn builtin_terminal_on(&self) -> bool {
+        !self.mcp_state.disabled.iter().any(|d| d == BUILTIN_TERMINAL)
     }
 
-    pub(crate) fn desktop_headed(&self) -> bool {
-        load_state("desktop_headed").as_deref() == Some("on")
-    }
-
-    pub(crate) fn apply_desktop_setting(&mut self) {
-        let (on, headed) = (self.desktop_on(), self.desktop_headed());
-        if let Some(server) = &self.browser_mcp {
-            server.desktop().configure(on, headed);
+    /// The built-in tools' credentials belong to one conversation.
+    fn reset_tool_session(&mut self) {
+        if let Some(server) = &self.terminal_mcp {
+            server.new_session();
         }
-        if !on {
-            // Refuse anything still waiting for an answer.
-            for (_, tx) in self.desktop_asks.drain() {
-                let _ = tx.send(Err("Computer use was turned off".into()));
-            }
-        }
-    }
-
-    /// Ask "Allow <agent> to <ask>?" in the conversation, for a computer-use call.
-    pub(crate) fn ask_desktop(&mut self, call: browser_mcp::Call) {
-        let ask = call.args["ask"].as_str().unwrap_or("use another app").to_string();
-        self.next_desktop_ask += 1;
-        let n = self.next_desktop_ask;
-        self.desktop_asks.insert(n, call.reply);
-        let options = vec![
-            AskOption { id: "allow".into(), name: "Allow for this conversation".into(), kind: "allow_always".into() },
-            AskOption { id: "deny".into(), name: "Don't allow".into(), kind: "reject_once".into() },
-        ];
-        self.pending_notice = Some(("Needs your OK".into(), format!("{} wants to {ask}", self.conv.agent.label())));
-        self.conv.current_turn().items.push(Item::Ask { request_id: json!({"gx_desktop": n}), title: ask, options, chosen: None, auto: false });
-    }
-
-    pub(crate) fn builtin_browser_on(&self) -> bool {
-        !self.mcp_state.disabled.iter().any(|d| d == BUILTIN_BROWSER)
     }
 
     pub(crate) fn reload_mcp(&mut self) {
@@ -422,10 +393,7 @@ impl Gx {
         self.flash = None;
         self.conv.replaying = false;
         self.conv.pending.retain(|_, kind| !matches!(kind, Pending::NewSession | Pending::Load));
-        self.reset_browser_session();
-        for (_, tx) in self.desktop_asks.drain() {
-            let _ = tx.send(Err("The conversation has changed".into()));
-        }
+        self.reset_tool_session();
         let servers = self.session_mcp_servers();
         self.conv.request(
             "session/new",
@@ -484,7 +452,7 @@ impl Gx {
         self.active = 0;
         self.quote = None;
         self.conv.replaying = true;
-        self.reset_browser_session();
+        self.reset_tool_session();
         self.conv.last_user_msg = None;
         self.conv.context = None;
         self.flash = None;

@@ -79,7 +79,7 @@ impl Shell {
         for (id, _) in self.pane_rects(window) {
             let Some(v) = self.view(id) else { continue };
             let gx = v.gx.read(cx);
-            pages.extend([gx.browser.page_bounds(), gx.ext_panels.page_bounds()].into_iter().flatten().map(|b| Rect {
+            pages.extend(gx.reels.page_bounds().into_iter().map(|b| Rect {
                 x: f32::from(b.origin.x),
                 y: f32::from(b.origin.y),
                 w: f32::from(b.size.width),

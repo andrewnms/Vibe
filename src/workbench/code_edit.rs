@@ -171,7 +171,6 @@ impl Gx {
             return;
         }
         window.focus(&self.focus);
-        self.browser.editing_address = false;
         self.bench.blur();
         self.bench.editing_code = true;
         let e = &mut self.bench.file.code;

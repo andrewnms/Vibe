@@ -361,7 +361,6 @@ pub fn app_actions() -> Vec<Command> {
         ("changes", "Open the Changes panel"),
         ("files", "Open the Files panel"),
         ("terminal", "Open the terminal"),
-        ("browser", "Open the browser"),
         ("export", "Save this conversation as Markdown"),
         ("settings", "Open Settings"),
     ]

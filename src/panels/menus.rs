@@ -54,7 +54,6 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("Changes", ToggleChanges),
                 MenuItem::action("Files", ToggleFiles),
                 MenuItem::action("Terminal", ToggleTerminal),
-                MenuItem::action("Browser", ToggleBrowser),
                 MenuItem::action("Run", RunApp),
                 MenuItem::separator(),
                 MenuItem::action("Split Right", SplitRight),

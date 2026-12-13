@@ -96,7 +96,6 @@ enum Act {
     Export,
     History,
     Settings,
-    Extensions,
     Agents,
     Appearance(Appearance),
     Zoom(f32),
@@ -105,10 +104,7 @@ enum Act {
     Mode(String),
     Session { id: String, cwd: String },
     EditMcp,
-    Browser,
-    BrowserSignIn,
-    ImportCookies,
-    Storage,
+    Reels,
     Shortcuts,
     SearchWorkspace,
     OpenFile,
@@ -122,7 +118,6 @@ enum Act {
     RemoteShell(remote::Host),
     AddHost(String),
     RefreshTailnet,
-    ForwardedPort(u16),
 }
 
 struct Entry {

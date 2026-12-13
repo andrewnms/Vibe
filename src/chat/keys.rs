@@ -110,10 +110,6 @@ impl Gx {
                 cx.notify();
                 return;
             }
-            // Its filter has nothing to submit, and the prompt behind it mustn't be sent.
-            if this.cookie_import_shown() {
-                return;
-            }
             if this.settings && this.picker.editing_hex {
                 this.apply_hex();
                 cx.notify();
@@ -142,12 +138,6 @@ impl Gx {
             if this.bench.editing_code {
                 this.code_newline();
                 this.edited();
-                cx.notify();
-                return;
-            }
-            if this.browser.editing_address {
-                let text = this.browser.address.text.clone();
-                this.browser.go(&text);
                 cx.notify();
                 return;
             }
@@ -274,7 +264,7 @@ impl Gx {
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &Escape, _, cx| {
-            if this.settings && this.picker.editing_hex && !this.cookie_import_shown() {
+            if this.settings && this.picker.editing_hex {
                 this.picker.editing_hex = false;
             } else if std::mem::take(&mut this.shortcuts) {
                 this.recording = None;
@@ -292,10 +282,6 @@ impl Gx {
                 } else {
                     this.bench.editing_code = false;
                 }
-            } else if this.browser.editing_address {
-                this.browser.editing_address = false;
-                let url = this.browser.tab.url.clone();
-                this.browser.address.set_text(&url);
             } else if this.completion.take().is_none() {
                 this.escape();
             }
@@ -379,16 +365,8 @@ impl Gx {
             }
             cx.notify();
         }))
-        .on_action(cx.listener(|this, _: &OpenExtensions, _, cx| {
-            if this.extensions_shown() {
-                this.settings = false;
-            } else {
-                this.open_extensions(cx);
-            }
-            cx.notify();
-        }))
         .on_action(cx.listener(|this, _: &OpenSettings, _, cx| {
-            if this.settings && !this.exts.open {
+            if this.settings {
                 this.settings = false;
             } else {
                 this.open_settings();
@@ -399,10 +377,6 @@ impl Gx {
         .on_action(cx.listener(|this, _: &CycleAppearance, _, cx| this.set_appearance(this.appearance.next(), cx)))
         .on_action(cx.listener(|this, _: &ToggleTopbarIcons, _, cx| {
             this.set_topbar_icons_auto_hide(!crate::app_state::topbar_icons_auto_hide(), cx)
-        }))
-        .on_action(cx.listener(|_, _: &ToggleBrowser, _, cx| {
-            cx.emit(shell::ShellEvent::TogglePane(PaneKind::Browser));
-            cx.notify();
         }))
         .on_action(cx.listener(|_, _: &ToggleChanges, _, cx| {
             cx.emit(shell::ShellEvent::TogglePane(PaneKind::Changes));

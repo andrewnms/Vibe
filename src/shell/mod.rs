@@ -19,11 +19,10 @@
 //!
 //! The switcher opens from the title at the top of the window. Panes split
 //! the window (side by side or stacked, any number deep) so several
-//! conversations, each with its own terminals and browser, show at once;
+//! conversations, each with its own terminals, show at once;
 //! the switcher fills whichever pane has the keyboard.
 
 mod agent_inbox;
-mod automation;
 mod cycler;
 mod git;
 mod helpers;
@@ -35,8 +34,6 @@ mod view;
 mod workspaces;
 mod navigation;
 mod external_worktrees;
-mod storage;
-mod storage_view;
 
 #[cfg(test)]
 mod tests;
@@ -112,8 +109,6 @@ pub enum ShellEvent {
     /// The look or the custom colours changed, maybe mid-drag in the colour
     /// picker: every pane takes it at once.
     ThemeChanged(crate::theme::Appearance, crate::theme::Palette),
-    /// The storage manager: worktrees, build output and caches.
-    OpenStorage,
 }
 
 impl EventEmitter<ShellEvent> for Gx {}
@@ -424,8 +419,6 @@ pub struct Shell {
     last_saved: String,
     _saver: Vec<Subscription>,
     _save_loop: Option<Task<()>>,
-    /// The storage manager, while it's open, and what it last found.
-    storage: storage::Storage,
     /// Picks up pinches and refreshes the panes' snapshots.
     _watch_loop: Option<Task<()>>,
     /// Whether the last frame had the switcher or cards over the panes (so

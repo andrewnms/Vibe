@@ -3,7 +3,7 @@
 //! Agents show media in Markdown (`![](shot.png)`), by linking to a file,
 //! or as content in messages and tool results. Files are read off the main
 //! thread and scaled down. Video gets a poster frame; it and audio play in
-//! the browser panel. Web images wait for a click: a reply can be steered
+//! the system's own player. Web images wait for a click: a reply can be steered
 //! by what the agent read, and just fetching a URL can send data out.
 
 use std::{
@@ -378,7 +378,7 @@ impl Gx {
         .detach();
     }
 
-    /// Open local media in the workspace viewer and web media in the browser.
+    /// Open local media in the workspace viewer and web media in the default browser.
     fn open_media(&mut self, media: &Media, base: &Path, cx: &mut Context<Self>) {
         if let Source::Link(target) = &media.source {
             if !is_web(target) && !target.starts_with("data:") {
@@ -398,9 +398,8 @@ impl Gx {
                 .and_then(|path| url::Url::from_file_path(path).ok())
                 .map(String::from),
         };
-        match url {
-            Some(url) => self.show_in_browser(&url, cx),
-            None => {}
+        if let Some(url) = url {
+            cx.open_url(&url);
         }
         cx.notify();
     }

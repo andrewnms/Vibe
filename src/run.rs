@@ -11,9 +11,8 @@
 //! and its top-level folders; see `detect`. Saved targets win over detected
 //! ones with the same name or command.
 //!
-//! Each target runs in its own terminal tab. A target with a page opens in
-//! the browser panel once its server answers, and if it crashes or the page
-//! throws, one click hands the error back to the agent.
+//! Each target runs in its own terminal tab, and if it crashes, one click
+//! hands the error back to the agent.
 
 use std::{
     collections::HashMap,
@@ -25,12 +24,12 @@ use std::{
 
 use gpui::{div, prelude::*, AnyElement, Context, ElementId, FontWeight, MouseButton};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 mod detect;
 
 use crate::{
-    browser_mcp::Call,
+    terminal::mcp::Call,
     theme::{px, rgb, rgba},
     chat::{Gx, Status},
     ui::{DANGER, FAINT, HOVER_BG, INK, MUTED, menu_panel, menu_row},
@@ -71,7 +70,7 @@ type Reply = mpsc::Sender<Result<String, String>>;
 struct Live {
     tab: u64,
     started: Instant,
-    /// Whether its page has been opened in the browser panel.
+    /// Whether its server has answered at its page's address.
     opened: bool,
     last_probe: Option<Instant>,
     /// A `run_app` call waiting for the first seconds of output.
@@ -90,10 +89,6 @@ pub struct Runner {
     live: HashMap<String, Live>,
     /// Target name, exit code and last output, when a run crashed.
     failed: Option<(String, Option<i32>, String)>,
-    /// How many page errors the user has already sent to the agent.
-    errors_sent: usize,
-    /// Which target's page is in the browser panel.
-    page_of: Option<String>,
     pub menu: bool,
 }
 
@@ -317,32 +312,23 @@ impl Gx {
         let url = self.run.targets.iter().find(|t| t.name == name).and_then(|t| t.url.clone());
         let live = self.run.live.get_mut(name).unwrap();
         let elapsed = live.started.elapsed();
-        let mut open = None;
         if !live.opened && elapsed < URL_WAIT {
             let due = live.last_probe.is_none_or(|t| t.elapsed() >= Duration::from_millis(400));
             if let Some(url) = url.or_else(|| find_url(&output)).filter(|_| due) {
                 live.last_probe = Some(Instant::now());
                 if answers(&url) {
                     live.opened = true;
-                    open = Some(url);
                 }
             }
         }
         let opened = live.opened;
         let reply = if live.reply.is_some() && (elapsed >= REPLY_AFTER || opened) { live.reply.take() } else { None };
-        if let Some(url) = open {
-            self.open_browser(Some(&url));
-            self.run.page_of = Some(name.to_string());
-            self.run.errors_sent = 0;
-            self.browser.tab.page_errors.clear();
-        }
         if let Some(reply) = reply {
-            let page = if opened { format!(" Its page is open in the browser panel at {}.", self.browser.tab.url) } else { String::new() };
-            let _ = reply.send(Ok(format!("{name} is running in terminal tab {tab}.{page} Output so far:\n\n{output}")));
+            let _ = reply.send(Ok(format!("{name} is running in terminal tab {tab}. Output so far:\n\n{output}")));
         }
     }
 
-    /// Errors the user can hand to the agent: a crash, or the page's errors.
+    /// Errors the user can hand to the agent: a crash.
     fn run_errors(&self) -> Option<(String, String)> {
         if let Some((name, code, output)) = &self.run.failed {
             let cmd = self.run.targets.iter().find(|t| t.name == *name).map(|t| t.command.as_str()).unwrap_or_default();
@@ -353,20 +339,6 @@ impl Gx {
                     "I ran \"{name}\" with `{cmd}` and it stopped{code}. The last output:\n\n```\n{}\n```\n\n\
                      Find the cause and fix it, then start it again with run_app (name \"{name}\") to check it works.",
                     output.trim()
-                ),
-            ));
-        }
-        let page_of = self.run.page_of.as_ref().filter(|n| self.is_live(n))?;
-        let new = self.browser.tab.page_errors.len().saturating_sub(self.run.errors_sent);
-        if new > 0 {
-            let errors = self.browser.tab.page_errors[self.run.errors_sent..].join("\n\n");
-            return Some((
-                format!("Fix the errors on {page_of}'s page"),
-                format!(
-                    "The page of \"{page_of}\" ({}) reported these errors in the browser:\n\n```\n{}\n```\n\n\
-                     Find the cause and fix them, then reload the page with the browser tools to check.",
-                    self.browser.tab.url,
-                    errors.trim()
                 ),
             ));
         }
@@ -384,7 +356,6 @@ impl Gx {
             return;
         }
         self.run.failed = None;
-        self.run.errors_sent = self.browser.tab.page_errors.len();
         self.send(shown, prompt, Vec::new(), cx);
     }
 
@@ -734,27 +705,5 @@ mod tests {
     #[test]
     fn remote_urls_need_no_wait() {
         assert!(answers("https://example.com"));
-    }
-}
-
-impl Gx {
-    pub(crate) fn automation_run(&mut self, method: &str, params: &Value) -> crate::automation::Result<Value> {
-        match method {
-            "run_list" => {
-                self.reload_run_config();
-                Ok(json!({"targets": self.run.targets.iter().map(|target| json!({
-                    "name": target.name, "command": target.command, "url": target.url,
-                    "detected": target.detected, "tab": self.run.live.get(&target.name).map(|live| live.tab)
-                })).collect::<Vec<_>>()}))
-            }
-            "run_stop" => {
-                let name = crate::automation::string(params, "name")?;
-                let key = self.run.live.keys().find(|key| same_name(key, name))
-                    .cloned().ok_or("No running target by that name.")?;
-                self.stop_target(&key);
-                Ok(json!({"stopped": key}))
-            }
-            _ => Err(format!("Unknown Run operation {method}")),
-        }
     }
 }

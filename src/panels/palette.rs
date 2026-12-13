@@ -5,7 +5,7 @@ use super::*;
 impl Gx {
     pub fn open_palette(&mut self, mode: PaletteMode, text: &str) {
         self.dismiss_file_menu();
-        self.browser.release_focus();
+        self.reels.release_focus();
         self.term.focused = false;
         self.settings = false;
         self.model_menu = false;
@@ -148,12 +148,9 @@ impl Gx {
         cmd("Open folder…", &crate::keymap::hint("OpenFolder"), Act::Open);
         cmd("No folder", "Start a blank workspace", Act::BlankWorkspace);
         cmd("Conversation history", &crate::keymap::hint("ToggleHistory"), Act::History);
-        cmd(if self.browser.open { "Close browser" } else { "Open browser" }, &crate::keymap::hint("ToggleBrowser"), Act::Browser);
-        cmd("Browser: sign in", "", Act::BrowserSignIn);
         if cfg!(target_os = "macos") {
-            cmd("Browser: import cookies…", "", Act::ImportCookies);
+            cmd("Reels", "Instagram Reels or TikTok", Act::Reels);
         }
-        cmd("Storage…", "Worktrees, build output and caches taking space", Act::Storage);
         cmd("Keyboard shortcuts…", "", Act::Shortcuts);
         cmd("Changes", &crate::keymap::hint("ToggleChanges"), Act::Changes);
         cmd("Files", &crate::keymap::hint("ToggleFiles"), Act::Files);
@@ -162,14 +159,10 @@ impl Gx {
         if let Some(host) = self.active_remote_shell() {
             cmd(&format!("New SSH shell on {}", host.target()), "Terminal", Act::RemoteShell(host));
         }
-        for port in self.forwarded_ports() {
-            cmd(&format!("Open forwarded port {port}"), "Browser", Act::ForwardedPort(port));
-        }
         if !self.conv.turns.is_empty() {
             cmd("Export conversation as Markdown…", &crate::keymap::hint("ExportConversation"), Act::Export);
         }
         cmd("Settings", &crate::keymap::hint("OpenSettings"), Act::Settings);
-        cmd("Extensions…", &crate::keymap::hint("OpenExtensions"), Act::Extensions);
         cmd("Browse agents…", "", Act::Agents);
         cmd("Edit MCP servers…", "", Act::EditMcp);
         for a in Appearance::all() {
@@ -352,7 +345,6 @@ impl Gx {
             Act::Export => self.export(cx),
             Act::History => self.toggle_sidebar(),
             Act::Settings => self.open_settings(),
-            Act::Extensions => cx.emit(crate::shell::ShellEvent::OpenPane(crate::chat::PaneKind::Extensions)),
             Act::Agents => self.open_agent_registry(cx),
             Act::RemoteHosts => self.open_remote_hosts(cx),
             Act::ConnectHost(index) => {
@@ -371,19 +363,8 @@ impl Gx {
                 self.open_palette(PaletteMode::RemoteHosts, "");
                 self.refresh_tailnet(cx);
             }
-            Act::ForwardedPort(port) => self.open_browser(Some(&format!("http://127.0.0.1:{port}"))),
             Act::EditMcp => self.edit_mcp(cx),
-            Act::Browser => cx.emit(crate::shell::ShellEvent::OpenPane(crate::chat::PaneKind::Browser)),
-            Act::BrowserSignIn => {
-                self.open_browser(None);
-                self.set_agent_browser_paused(true);
-                self.browser.show_sign_in();
-            }
-            Act::ImportCookies => {
-                self.open_browser(None);
-                self.open_cookie_import();
-            }
-            Act::Storage => cx.emit(crate::shell::ShellEvent::OpenStorage),
+            Act::Reels => cx.emit(crate::shell::ShellEvent::OpenPane(crate::chat::PaneKind::Reels)),
             Act::Shortcuts => self.open_shortcuts(),
             Act::SearchWorkspace => self.open_code_search(window, cx),
             Act::SaveFile => self.save_file(),

@@ -11,25 +11,17 @@ mod acp;
 mod actions;
 mod agent_usage;
 mod app_state;
-mod automation;
 #[cfg(unix)]
 mod host;
 mod blank_workspace;
-mod browser;
-mod browser_mcp;
 mod chat;
 mod checkpoints;
 mod code_keys;
 mod code_search;
 mod compose;
-mod cookie_import;
-mod cookies;
-mod desktop;
 mod docks;
 mod editor;
 mod engine;
-mod ext_panel;
-mod extensions;
 mod file_icons;
 mod inbox;
 mod keymap;
@@ -38,12 +30,11 @@ mod mcp;
 mod onboarding;
 mod md;
 mod media;
-#[cfg(target_os = "macos")]
-mod native_input;
 mod panels;
 mod platform;
 mod procinfo;
 mod pty_host;
+mod reels;
 mod registry;
 mod remote;
 mod run;
@@ -52,7 +43,6 @@ mod session;
 mod shell;
 mod shortcuts;
 mod snapshot;
-mod storage;
 mod swipe;
 mod terminal;
 mod theme;
@@ -87,7 +77,7 @@ fn main() {
     // The background process that keeps terminal shells running (see pty_host).
     if arg.as_deref().is_some_and(|arg| arg == "--pty-host") {
         #[cfg(unix)]
-        if let Err(error) = host::run(["serve".to_owned(), "--local".to_owned()].into_iter()) {
+        if let Err(error) = host::run(["serve".to_owned()].into_iter()) {
             eprintln!("vibe host: {error}");
         }
         return;
@@ -100,32 +90,11 @@ fn main() {
         }
         return;
     }
-    if arg.as_deref().is_some_and(|arg| arg == "ctl" || arg == "--mcp") {
-        let args = std::env::args().skip(2);
-        let result = if arg.as_deref().is_some_and(|arg| arg == "--mcp") {
-            automation::cli(std::iter::once("mcp".to_string()).chain(args))
-        } else {
-            automation::cli(args)
-        };
-        if let Err(e) = result {
-            eprintln!("vibe: {e}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    let mut desktop_args = std::env::args_os().skip(1).peekable();
-    let automation = desktop_args.peek().is_some_and(|arg| arg == "--automation");
-    if automation { desktop_args.next(); }
-    let explicit_workspace = desktop_args.next().map(PathBuf::from);
+    let explicit_workspace = std::env::args_os().nth(1).map(PathBuf::from);
     EXPLICIT_WORKSPACE.store(explicit_workspace.is_some(), std::sync::atomic::Ordering::Relaxed);
     // Note which build this is now, before an update can replace the file.
     #[cfg(unix)]
     host::build_id();
-    // The browser panel's WebKitGTK needs GTK set up first.
-    #[cfg(target_os = "linux")]
-    if let Err(e) = gtk::init() {
-        eprintln!("gx: GTK didn't start, so the browser panel won't work: {e}");
-    }
     // Velopack install/update hooks; may apply a downloaded update and relaunch.
     updates::init();
     // Desktop launchers commonly use the user's home or the filesystem root.
@@ -156,11 +125,9 @@ fn main() {
         }
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_action(|_: &CheckForUpdates, cx| updates::check(cx));
-        // Extension panel processes go when gx does.
         cx.on_app_quit(|_| {
             // Terminal shells keep running for next time.
             pty_host::quitting();
-            ext_panel::shutdown();
             async {}
         })
         .detach();
@@ -173,7 +140,6 @@ fn main() {
         cx.set_menus(panels::menus());
         // The first window reopens the workspaces you left open.
         open_main_window(workspace.clone(), true, cx);
-        if automation { automation::start(cx); }
         cx.activate(true);
     });
 }

@@ -69,7 +69,6 @@ impl Gx {
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
                     window.focus(&this.focus);
-                    this.browser.editing_address = false;
                     this.bench.blur();
                     this.bench.editing_repo = true;
                     this.touch_caret();

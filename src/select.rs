@@ -166,7 +166,6 @@ impl Gx {
 
     pub(crate) fn on_page_mouse_down(&mut self, ev: &gpui::MouseDownEvent, window: &mut gpui::Window, cx: &mut Context<Self>) {
         window.focus(&self.focus);
-        self.browser.editing_address = false;
         self.bench.blur();
         // One selection at a time, so ⌘C copies the one you see.
         let caret = self.editor.cursor();

@@ -566,11 +566,28 @@ use gpui::{div, prelude::*, relative, AnyElement, Context, ElementId, FontWeight
 
 use crate::{
     acp::Agent,
-    extensions::{badge, pill},
     theme::{px, rgb, rgba},
     chat::Gx,
     ui::{ACCENT, BODY, DANGER, FAINT, HOVER_BG, INK, MUTED, fade_in},
 };
+
+fn pill(id: ElementId, label: &str, active: bool) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .px(px(8.))
+        .py(px(3.))
+        .rounded_md()
+        .text_color(rgb(if active { INK } else { MUTED }))
+        .when(active, |d| d.bg(rgb(HOVER_BG)))
+        .hover(|s| s.text_color(rgb(INK)).bg(rgb(HOVER_BG)))
+        .cursor_pointer()
+        .child(label.to_string())
+}
+
+fn badge(label: &'static str) -> gpui::Div {
+    div().px_1().rounded_sm().bg(rgb(HOVER_BG)).text_size(px(10.)).text_color(rgb(MUTED)).child(label)
+}
 
 #[derive(Default)]
 pub struct Panel {

@@ -13,11 +13,6 @@ impl Gx {
             self.agent_dormant = false;
             self.connect();
         }
-        // WebKitGTK runs on GTK's main loop, which gpui doesn't turn.
-        #[cfg(target_os = "linux")]
-        while gtk::events_pending() {
-            gtk::main_iteration_do(false);
-        }
         if self.picker.drag.is_none() && !self.picker.editing_hex && self.remote_theme_checked.elapsed() >= Duration::from_secs(1) {
             self.remote_theme_checked = Instant::now();
             let revision = load_state("theme_remote_revision");
@@ -129,33 +124,19 @@ impl Gx {
                 self.on_host(cx, |_, _| {});
             }
         }
-        if let Some(calls) = self.browser_mcp.as_ref().map(browser_mcp::Server::take_calls).filter(|c| !c.is_empty()) {
-            let calls = calls.into_iter().filter(|call| {
+        if let Some(calls) = self.terminal_mcp.as_ref().map(terminal::mcp::Server::take_calls) {
+            for call in calls {
                 if call.cancelled.load(std::sync::atomic::Ordering::Acquire) {
                     let _ = call.reply.send(Err("This tool call was cancelled".into()));
-                    false
-                } else { true }
-            });
-            let (asks, calls): (Vec<_>, Vec<_>) = calls.into_iter().partition(|c| c.tool == browser_mcp::DESKTOP_APPROVE);
-            for call in asks {
-                self.ask_desktop(call);
+                } else if call.tool.starts_with("run_") {
+                    self.handle_run_call(call);
+                } else {
+                    self.handle_terminal_call(call);
+                }
                 changed = true;
-            }
-            let (run_calls, calls): (Vec<_>, Vec<_>) = calls.into_iter().partition(|c| c.tool.starts_with("run_"));
-            for call in run_calls {
-                self.handle_run_call(call);
-                changed = true;
-            }
-            let (term_calls, browser_calls): (Vec<_>, Vec<_>) = calls.into_iter().partition(|c| c.tool.starts_with("terminal_"));
-            for call in term_calls {
-                self.handle_terminal_call(call);
-                changed = true;
-            }
-            if !browser_calls.is_empty() {
-                self.browser.enqueue(browser_calls);
             }
         }
-        let mut redraw = changed | self.browser.drain() | self.browser.service() | self.ext_panels.drain();
+        let mut redraw = changed | self.reels.drain();
         let now = Instant::now();
         let visible = self.window_active && self.shown;
         // Sleep until the next thing due here; anything from another thread
@@ -164,7 +145,7 @@ impl Gx {
         for due in self.reconnect.as_ref().map(|(at, _)| *at).into_iter().chain(login_due) {
             next = next.min(due.saturating_duration_since(now));
         }
-        // Safety net for the few things still polled (extension panels, a
+        // Safety net for the few things still polled (the Reels page, a
         // dialog's answer): a second in front, rarely in the background.
         next = next.min(Duration::from_secs(1));
         // The caret blinks only where someone is typing: in front, and for a
@@ -227,7 +208,6 @@ impl Gx {
         if revealing || self.terminal_hot() {
             next = Duration::from_millis(16);
         }
-        next = next.min(self.browser.next_poll());
         next.max(Duration::from_millis(8))
     }
 

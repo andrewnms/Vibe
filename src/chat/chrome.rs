@@ -489,17 +489,10 @@ impl Gx {
                             cx.notify();
                         },
                     )))
-                    .child(self.topbar_icon("top-browser", "icons/globe.svg", self.workspace_pane_shown(&PaneKind::Browser, cx), false).on_click(cx.listener(|_, _, _, cx| {
-                        cx.emit(shell::ShellEvent::TogglePane(PaneKind::Browser));
+                    .when(cfg!(target_os = "macos"), |d| d.child(self.topbar_icon("top-reels", "icons/reels.svg", self.workspace_pane_shown(&PaneKind::Reels, cx), false).on_click(cx.listener(|_, _, _, cx| {
+                        cx.emit(shell::ShellEvent::TogglePane(PaneKind::Reels));
                         cx.notify();
-                    })))
-                    .children(self.render_pinned_extensions(cx))
-                    .child(self.topbar_icon("top-extensions", "icons/extensions.svg", self.workspace_pane_shown(&PaneKind::Extensions, cx), false).on_click(cx.listener(
-                        |_, _, _, cx| {
-                            cx.emit(shell::ShellEvent::TogglePane(PaneKind::Extensions));
-                            cx.notify();
-                        },
-                    )))
+                    }))))
 
                     .when(self.pane_multi, |d| {
                         d.child(

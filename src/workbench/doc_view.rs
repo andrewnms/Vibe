@@ -194,7 +194,7 @@ impl Gx {
                 }))))
             .on_click(cx.listener(|this, _, window, cx| {
                 window.focus(&this.focus);
-                this.browser.release_focus();
+                this.reels.release_focus();
                 this.term.focused = false;
                 this.show_conversation_with_tabs();
                 this.bench.view_switcher_open = false;
@@ -216,9 +216,9 @@ impl Gx {
         }
         for t in self.docks.tabbed.iter().copied().filter(|t| self.tool_open(*t)) {
             let icon = match t {
-                crate::docks::Tool::Browser => "icons/globe.svg",
                 crate::docks::Tool::Terminal => "icons/terminal.svg",
-                _ => "icons/extensions.svg",
+                crate::docks::Tool::Reels => "icons/reels.svg",
+                crate::docks::Tool::Workbench => "icons/files.svg",
             };
             menu = menu.child(row(SharedString::from(format!("view-tool-{}", t.id())).into(), self.active_tool_tab() == Some(t))
                 .child(gpui::svg().path(icon).size(px(13.)).text_color(rgb(MUTED)))
@@ -486,19 +486,13 @@ impl Gx {
                     .child("The quick brown fox jumps over the lazy dog.\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789"))
                 .into_any_element();
         }
-        let play_in_browser = matches!(media, MediaPreview::External { kind: MediaKind::Audio | MediaKind::Video });
         let open_button = || {
             let path = path.to_string();
-            let label = if play_in_browser { "Play in Vibe Browser" } else { "Open in system viewer" };
-            text_button("media-open-external", label).on_click(cx.listener(move |this, _, _, cx| {
+            text_button("media-open-external", "Open in system viewer").on_click(cx.listener(move |this, _, _, cx| {
                 if this.remote_host.is_some() {
                     this.set_notice("Open this media file on its remote host.");
                 } else if let Ok(url) = url::Url::from_file_path(this.workspace.join(&path)) {
-                    if play_in_browser {
-                        this.open_browser(Some(url.as_str()));
-                    } else {
-                        cx.open_url(url.as_str());
-                    }
+                    cx.open_url(url.as_str());
                 }
             }))
         };

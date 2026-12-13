@@ -107,8 +107,6 @@ impl Gx {
     }
 
     pub(crate) fn cancel(&mut self) {
-        if let Some(server) = &self.browser_mcp { server.cancel_browser_calls(); }
-        self.browser.cancel_calls("The agent turn was stopped");
         if self.drop_held_prompt() {
             return;
         }
@@ -235,12 +233,6 @@ impl Gx {
         }
         *chosen = Some(option.clone());
         let id = request_id.clone();
-        if let Some(n) = id["gx_desktop"].as_u64() {
-            if let Some(tx) = self.desktop_asks.remove(&n) {
-                let _ = tx.send(if option == "allow" { Ok("allowed".into()) } else { Err("The user didn't allow this.".into()) });
-            }
-            return;
-        }
         if let Some(acp) = self.conv.acp.as_mut() {
             acp.respond(id, json!({"outcome": {"outcome": "selected", "optionId": option}}));
         }

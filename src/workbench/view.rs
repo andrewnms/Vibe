@@ -185,7 +185,7 @@ impl Gx {
     }
 
     pub(super) fn open_file_menu(&mut self, path: String, directory: bool, position: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
-        self.browser.release_focus();
+        self.reels.release_focus();
         self.term.focused = false;
         self.chat_focus = 0;
         window.focus(&self.focus);
@@ -359,7 +359,6 @@ impl Gx {
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
                     window.focus(&this.focus);
-                    this.browser.editing_address = false;
                     this.bench.editing_code = false;
                     this.bench.editing_message = true;
                     this.touch_caret();

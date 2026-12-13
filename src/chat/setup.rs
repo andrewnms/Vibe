@@ -39,7 +39,7 @@ impl Gx {
                 }
             }
         });
-        let browser_mcp = (remote_host.is_none() && pane_kind == PaneKind::Agent).then(|| browser_mcp::Server::start().ok()).flatten();
+        let terminal_mcp = (remote_host.is_none() && pane_kind == PaneKind::Agent).then(|| terminal::mcp::Server::start().ok()).flatten();
         let mut gx = Self {
             place: shell::workspace_label(&workspace, remote_host.as_ref()),
             remote_host,
@@ -109,10 +109,7 @@ impl Gx {
             query: Editor::default(),
             settings: false,
             settings_section: 0,
-            exts: Default::default(),
-            // Read now, for the extensions pinned to the top bar.
-            ext_panels: ext_panel::Panels { installed: ext_panel::installed(), ..Default::default() },
-            cookie_import: Default::default(),
+            reels: Default::default(),
             agent_reg: Default::default(),
             editor_settings: *cx.global::<workbench::EditorSettings>(),
             code_search: panels::CodeSearch::default(),
@@ -128,11 +125,8 @@ impl Gx {
             mcp_state: mcp::State::load(),
             mcp_http: false,
             mcp_sse: false,
-            desktop_asks: HashMap::new(),
-            next_desktop_ask: 0,
             _subscriptions: Vec::new(),
             pending_notice: None,
-            browser: browser::Browser::default(),
             bench: workbench::Workbench::default(),
             docks: docks::Docks::load(),
             chat_only: false,
@@ -156,7 +150,7 @@ impl Gx {
             term: terminal::Terminal::default(),
             remote: panels::RemotePicker::default(),
             run: run::Runner::default(),
-            browser_mcp,
+            terminal_mcp,
             sidebar: false,
             history_menu: false,
             history_list: Default::default(),
@@ -230,7 +224,6 @@ impl Gx {
                 }
             }
         }));
-        gx.apply_desktop_setting();
         if gx.pane_kind == PaneKind::Agent && !defer_agent { gx.connect(); }
         gx
     }

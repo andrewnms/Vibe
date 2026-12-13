@@ -75,7 +75,6 @@ commands! {
         (PreviousWorkspace, "Previous workspace", App, ["ctrl-shift-tab"]),
         (ExportConversation, "Export conversation", App, ["cmd-shift-e"]),
         (OpenSettings, "Settings", App, ["cmd-,"]),
-        (OpenExtensions, "Extensions", App, ["cmd-shift-x"]),
         (OpenShortcuts, "Keyboard shortcuts", App, []),
         (CloseWindow, "Close window", App, ["cmd-w"]),
         (Minimize, "Minimize window", App, ["cmd-m"]),
@@ -86,7 +85,6 @@ commands! {
         (ToggleChanges, "Changes (source control)", App, ["cmd-shift-g"]),
         (ToggleFiles, "Files", App, ["cmd-shift-o"]),
         (ToggleTerminal, "Terminal", App, ["ctrl-`", "cmd-j"]),
-        (ToggleBrowser, "Browser", App, ["cmd-shift-b"]),
         (RunApp, "Run / stop the app", App, ["cmd-r"]),
     ],
     "Panes" => [
@@ -277,7 +275,7 @@ fn fixed_for(macos: bool) -> Vec<KeyBinding> {
         KeyBinding::new("ctrl-cmd-space", CharacterPalette, c),
         KeyBinding::new("tab", Complete, c),
         // A plain space is offered to every view before typing; claim it so
-        // the browser's web view doesn't take it for scrolling.
+        // the Reels web view doesn't take it for scrolling.
         KeyBinding::new("space", Space, c),
         KeyBinding::new("shift-space", Space, c),
     ]

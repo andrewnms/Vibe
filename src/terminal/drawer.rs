@@ -130,11 +130,6 @@ impl Gx {
         self.term.tabs.get(self.term.active)?.remote.as_ref().map(crate::remote::Host::shell_only)
     }
 
-    pub(crate) fn forwarded_ports(&self) -> impl Iterator<Item = u16> + '_ {
-        self.term.tabs.get(self.term.active).filter(|s| !s.exited)
-            .and_then(|s| s.remote.as_ref()).into_iter().flat_map(crate::remote::Host::local_ports)
-    }
-
     /// End every shell, as when the pane holding them closes.
     pub(crate) fn close_all_terminals(&mut self) {
         while !self.term.tabs.is_empty() {

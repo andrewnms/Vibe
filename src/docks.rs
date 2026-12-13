@@ -1,7 +1,7 @@
-//! Where the workspace's tools sit: Changes & Files, the browser and the
-//! terminal each live in the left, right or bottom dock, or in a main tab.
+//! Where the workspace's tools sit: Changes & Files, the terminal and Reels
+//! each live in the left, right or bottom dock, or in a main tab.
 //!
-//! The terminal starts at the bottom, extensions on the right. A dock
+//! The terminal starts at the bottom, Reels on the right. A dock
 //! shows one tool at a time: opening a tool closes whatever else was in its
 //! dock. Dragging a tool by the grip in its header onto another dock moves
 //! it there, and that dock is where it opens from then on (saved in
@@ -24,30 +24,26 @@ use crate::{
 pub enum Tool {
     /// Changes and Files.
     Workbench,
-    Browser,
     Terminal,
-    /// Extensions' own panels.
-    Extension,
+    Reels,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 4] = [Tool::Workbench, Tool::Browser, Tool::Terminal, Tool::Extension];
+    pub const ALL: [Tool; 3] = [Tool::Workbench, Tool::Terminal, Tool::Reels];
 
     pub(crate) fn id(self) -> &'static str {
         match self {
             Tool::Workbench => "workbench",
-            Tool::Browser => "browser",
             Tool::Terminal => "terminal",
-            Tool::Extension => "extension",
+            Tool::Reels => "reels",
         }
     }
 
     pub(crate) fn label(self) -> &'static str {
         match self {
             Tool::Workbench => "Changes & Files",
-            Tool::Browser => "Browser",
             Tool::Terminal => "Terminal",
-            Tool::Extension => "Extensions",
+            Tool::Reels => "Reels",
         }
     }
 
@@ -62,7 +58,7 @@ impl Tool {
     fn default_side(self) -> Side {
         match self {
             Tool::Terminal => Side::Bottom,
-            Tool::Extension => Side::Right,
+            Tool::Reels => Side::Right,
             _ => Side::Left,
         }
     }
@@ -227,9 +223,8 @@ impl Gx {
     pub fn tool_open(&self, t: Tool) -> bool {
         match t {
             Tool::Workbench => self.bench.open,
-            Tool::Browser => self.browser.open,
             Tool::Terminal => self.term.open,
-            Tool::Extension => self.ext_panels.showing(),
+            Tool::Reels => self.reels.open,
         }
     }
 
@@ -237,12 +232,11 @@ impl Gx {
         self.dismiss_tool_tab(t);
         match t {
             Tool::Workbench => self.close_workbench(),
-            Tool::Browser => self.close_browser(),
             Tool::Terminal => {
                 self.term.open = false;
                 self.term.focused = false;
             }
-            Tool::Extension => self.close_ext_panels(),
+            Tool::Reels => self.close_reels(),
         }
     }
 
@@ -402,15 +396,11 @@ impl Gx {
         let inset = side != Side::Bottom;
         match t {
             Tool::Workbench => self.render_workbench(w, inset, cx),
-            Tool::Browser => {
-                self.browser.ensure(window, cx);
-                self.render_browser(w, inset, cx)
-            }
             Tool::Terminal => {
                 let body = self.render_terminal(w * self.zoom, Some(if inset { h - 38. } else { h }), window, cx);
                 div().size_full().bg(rgb(0xfcfcfd)).when(inset, |d| d.pt(px(38.))).child(body).into_any_element()
             }
-            Tool::Extension => self.render_ext_panel(w, inset, window, cx),
+            Tool::Reels => self.render_reels_panel(w, inset, window, cx),
         }
     }
 }
@@ -422,48 +412,48 @@ mod tests {
     #[test]
     fn tabbing_multiple_tools_frees_their_docks_without_duplicates() {
         let mut docks = Docks::default();
-        docks.dock(Tool::Browser, Side::Right);
-        for tool in [Tool::Browser, Tool::Terminal, Tool::Extension, Tool::Browser, Tool::Workbench] {
+        docks.dock(Tool::Reels, Side::Left);
+        for tool in [Tool::Reels, Tool::Terminal, Tool::Reels, Tool::Workbench] {
             docks.tab(tool);
         }
-        assert_eq!(docks.tabbed, [Tool::Browser, Tool::Terminal, Tool::Extension]);
-        for tool in [Tool::Browser, Tool::Terminal, Tool::Extension] {
+        assert_eq!(docks.tabbed, [Tool::Reels, Tool::Terminal]);
+        for tool in [Tool::Reels, Tool::Terminal] {
             assert!(Side::ALL.into_iter().all(|side| !docks.occupies(tool, side)));
         }
         assert!(docks.occupies(Tool::Workbench, Side::Left));
-        assert_eq!(docks.side(Tool::Browser), Side::Right);
+        assert_eq!(docks.side(Tool::Reels), Side::Left);
     }
 
     #[test]
     fn dragging_back_to_a_dock_keeps_the_other_tabs() {
         let mut docks = Docks::default();
-        docks.tab(Tool::Browser);
+        docks.tab(Tool::Reels);
         docks.tab(Tool::Terminal);
-        docks.dock(Tool::Browser, Side::Bottom);
+        docks.dock(Tool::Reels, Side::Bottom);
         assert_eq!(docks.tabbed, [Tool::Terminal]);
-        assert!(docks.occupies(Tool::Browser, Side::Bottom));
-        assert!(!docks.occupies(Tool::Browser, Side::Left));
+        assert!(docks.occupies(Tool::Reels, Side::Bottom));
+        assert!(!docks.occupies(Tool::Reels, Side::Right));
         assert!(!docks.occupies(Tool::Terminal, Side::Bottom));
     }
 
     #[test]
     fn saved_layout_restores_tabs_and_accepts_existing_dock_settings() {
-        let old = json!({"browser": "right", "terminal": "left"});
+        let old = json!({"reels": "left", "terminal": "left"});
         let mut docks = Docks::from_saved(&old);
         assert!(docks.tabbed.is_empty());
-        assert!(docks.occupies(Tool::Browser, Side::Right));
+        assert!(docks.occupies(Tool::Reels, Side::Left));
         docks.tab(Tool::Terminal);
-        docks.tab(Tool::Browser);
+        docks.tab(Tool::Reels);
         let restored = Docks::from_saved(&docks.saved_place());
-        assert_eq!(restored.tabbed, [Tool::Terminal, Tool::Browser]);
-        assert_eq!(restored.side(Tool::Browser), Side::Right);
+        assert_eq!(restored.tabbed, [Tool::Terminal, Tool::Reels]);
+        assert_eq!(restored.side(Tool::Reels), Side::Left);
         assert_eq!(restored.side(Tool::Terminal), Side::Left);
     }
 
     #[test]
     fn saved_tabs_ignore_unknown_tools_duplicates_and_the_file_tree() {
-        let docks = Docks::from_saved(&json!({"tabs": ["browser", "workbench", "unknown", "browser", null, "extension"]}));
-        assert_eq!(docks.tabbed, [Tool::Browser, Tool::Extension]);
+        let docks = Docks::from_saved(&json!({"tabs": ["reels", "workbench", "browser", "reels", null, "terminal"]}));
+        assert_eq!(docks.tabbed, [Tool::Reels, Tool::Terminal]);
         assert!(docks.occupies(Tool::Workbench, Side::Left));
         assert!(Docks::from_saved(&Value::Null).tabbed.is_empty());
     }

@@ -1,8 +1,6 @@
-//! Windows native integration that must run outside GPUI's render/update borrow.
+//! Windows native window integration.
 
-use std::{cell::RefCell, rc::Rc};
-
-use gpui::{App, Window};
+use gpui::Window;
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::{
@@ -12,66 +10,7 @@ use windows_sys::Win32::{
         },
     },
 };
-use wry::{
-    WebContext, WebView,
-    raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, WindowHandle},
-};
-
-/// A copied native handle, used only by a foreground task on the window thread.
-pub(crate) struct Parent(RawWindowHandle);
-
-impl HasWindowHandle for Parent {
-    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        // This wrapper never leaves the UI thread; startup first checks that
-        // GPUI still owns the window it came from.
-        Ok(unsafe { WindowHandle::borrow_raw(self.0) })
-    }
-}
-
-/// WebView2 synchronously pumps messages during build. Creating it while an
-/// App, Window or entity is borrowed lets those messages reenter that borrow
-/// (and a panic in a Windows callback aborts the process).
-pub(crate) struct Pending(Rc<RefCell<Option<Result<WebView, String>>>>);
-
-impl Pending {
-    pub(crate) fn start(
-        window: &Window,
-        cx: &App,
-        build: impl FnOnce(&Parent, &mut WebContext) -> Result<WebView, String> + 'static,
-    ) -> Result<Self, String> {
-        let parent = Parent(
-            HasWindowHandle::window_handle(window)
-                .map_err(|e| e.to_string())?
-                .as_raw(),
-        );
-        let window = window.window_handle();
-        let result = Rc::new(RefCell::new(None));
-        let output = result.clone();
-        cx.spawn(async move |cx| {
-            if Rc::strong_count(&output) == 1 || window.update(cx, |_, _, _| ()).is_err() {
-                return;
-            }
-            // Keep data out of the installation folder, which may be read-only.
-            let built = (|| {
-                let dir = dirs::data_local_dir()
-                    .ok_or("Couldn't locate local application data")?
-                    .join("GX/WebView2");
-                std::fs::create_dir_all(&dir)
-                    .map_err(|e| format!("Couldn't create browser data: {e}"))?;
-                let mut context = WebContext::new(Some(dir));
-                build(&parent, &mut context)
-            })();
-            *output.borrow_mut() = Some(built);
-            crate::wake::poke();
-        })
-        .detach();
-        Ok(Self(result))
-    }
-
-    pub(crate) fn take(&self) -> Option<Result<WebView, String>> {
-        self.0.borrow_mut().take()
-    }
-}
+use wry::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 /// GPUI routes nonclient clicks through client-area handlers. Keep caption
 /// dragging and double-click maximize in Windows' default procedure so a

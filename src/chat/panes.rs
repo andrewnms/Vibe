@@ -73,9 +73,6 @@ impl Gx {
 
     /// Whether a pane showing `kind` is on screen (in the layout or floating).
     pub(crate) fn workspace_pane_shown(&self, kind: &PaneKind, cx: &App) -> bool {
-        if *kind == PaneKind::Extensions {
-            return self.extensions_shown();
-        }
         self.existing_workspace_pane(kind, cx).is_some_and(|(id, pane)| {
             let visible = self.chat_tree.contains(id) || self.floating_chats.iter().any(|f| f.id == id && !f.minimized);
             let tab = match kind {
@@ -90,14 +87,6 @@ impl Gx {
     /// Open a surface as a peer of the focused pane in this workspace, or
     /// bring forward the pane that already shows it.
     pub(crate) fn open_workspace_pane(&mut self, kind: PaneKind, window: &mut Window, cx: &mut Context<Self>) {
-        // Extensions is a dialog over the workspace, not a pane of its own:
-        // a pane would put an empty conversation behind it.
-        if kind == PaneKind::Extensions {
-            self.open_extensions(cx);
-            window.focus(&self.focus);
-            cx.notify();
-            return;
-        }
         if !kind.is_editor() {
             if let Some((id, _)) = self.existing_workspace_pane(&kind, cx) {
                 self.show_chat(id, window, cx);
@@ -110,12 +99,6 @@ impl Gx {
     /// The toolbar buttons and their shortcuts: show the surface, or put it
     /// away again when it's already in front.
     pub(crate) fn toggle_workspace_pane(&mut self, kind: PaneKind, window: &mut Window, cx: &mut Context<Self>) {
-        if kind == PaneKind::Extensions && self.extensions_shown() {
-            self.settings = false;
-            self.exts.open = false;
-            cx.notify();
-            return;
-        }
         if let Some((id, pane)) = self.existing_workspace_pane(&kind, cx) {
             let visible = self.chat_tree.contains(id) || self.floating_chats.iter().any(|f| f.id == id && !f.minimized);
             if visible && self.chat_focus == id {
@@ -195,7 +178,7 @@ impl Gx {
         }
         let kind = child.map(|pane| pane.read(cx).pane_kind.clone()).unwrap_or(PaneKind::Agent);
         match kind {
-            PaneKind::Terminal | PaneKind::Browser => self.open_workspace_pane_at(kind, None, Some(axis), window, cx),
+            PaneKind::Terminal => self.open_workspace_pane_at(kind, None, Some(axis), window, cx),
             _ => self.split_chat(axis, window, cx),
         }
     }
@@ -242,14 +225,9 @@ impl Gx {
                     } else { self.open_terminal(); }
                     self.activate_tool_tab(docks::Tool::Terminal);
                 }
-                PaneKind::Browser => {
-                    self.open_browser(saved.as_ref().and_then(|tools| tools.browser_url.as_deref()));
-                    self.activate_tool_tab(docks::Tool::Browser);
-                }
-                PaneKind::Extensions => self.open_extensions(cx),
-                PaneKind::Extension(id) => {
-                    if let Err(error) = self.open_ext_panel(id) { self.show_flash(error); }
-                    self.activate_tool_tab(docks::Tool::Extension);
+                PaneKind::Reels => {
+                    self.open_reels();
+                    self.activate_tool_tab(docks::Tool::Reels);
                 }
             }
             cx.notify();
@@ -287,9 +265,7 @@ impl Gx {
             PaneKind::Changes => return ("Changes".into(), "Workspace".into()),
             PaneKind::Diff(change) => return (change.path.rsplit('/').next().unwrap_or(&change.path).to_string(), "Diff".into()),
             PaneKind::Terminal => return ("Terminal".into(), "Shell".into()),
-            PaneKind::Browser => return ("Browser".into(), "Web".into()),
-            PaneKind::Extensions => return ("Extensions".into(), "Workspace".into()),
-            PaneKind::Extension(id) => return (id.clone(), "Extension".into()),
+            PaneKind::Reels => return ("Reels".into(), "Instagram · TikTok".into()),
             PaneKind::Agent => {}
         }
         let title = self.conv.title.as_deref().filter(|title| !title.trim().is_empty())
@@ -456,7 +432,6 @@ impl Gx {
                 }),
                 shell::ShellEvent::CycleWorkspace { back } => cx.emit(shell::ShellEvent::CycleWorkspace { back: *back }),
                 shell::ShellEvent::OpenCards => cx.emit(shell::ShellEvent::OpenCards),
-                shell::ShellEvent::OpenStorage => cx.emit(shell::ShellEvent::OpenStorage),
                 shell::ShellEvent::NewBlankWorkspace => cx.emit(shell::ShellEvent::NewBlankWorkspace),
                 shell::ShellEvent::OpenRemoteFolder(host, path) => cx.emit(shell::ShellEvent::OpenRemoteFolder(host.clone(), path.clone())),
                 _ => {}
@@ -507,8 +482,6 @@ impl Gx {
         self.chat_tree = self.chat_tree.clone().remove(id).unwrap_or(shell::Node::Leaf(EMPTY_CHAT));
         if id == 0 {
             self.agent_parked = true;
-            self.browser.hide();
-            self.browser.release_focus();
         }
         if let Some(index) = self.split_chats.iter().position(|(chat_id, _)| *chat_id == id) {
             let chat = self.split_chats[index].1.clone();
@@ -626,16 +599,13 @@ impl Gx {
     /// A closed utility pane: end its shells and put its pages away.
     fn end_workspace_pane(&mut self) {
         self.close_all_terminals();
-        self.close_browser();
-        self.close_ext_panels();
+        self.close_reels();
     }
 
     pub(crate) fn hide_chat_view(&mut self) {
         self.shown = false;
-        self.browser.hide();
-        self.browser.release_focus();
-        self.ext_panels.hide();
-        self.ext_panels.release_focus();
+        self.reels.hide();
+        self.reels.release_focus();
     }
 
     pub(crate) fn has_busy_chat(&self, cx: &App) -> bool {
