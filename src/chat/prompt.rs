@@ -15,15 +15,16 @@ impl Gx {
         if !matches!(self.conv.status, Status::Ready) || self.conv.session_id.is_none() {
             return;
         }
-        let (text, extra) = self.expand_mentions(&text);
+        let inline_image = self.mentions.iter().any(|m| m.image.is_some() && text.contains(m.token.as_str()));
+        if !self.conv.can_read_images && (inline_image || self.attachments.iter().any(|a| matches!(a, Attachment::Image { .. }))) {
+            self.show_flash(format!("{} can't read images", self.conv.agent.label()));
+            return;
+        }
+        let (text, extra) = Self::expand_mentions(std::mem::take(&mut self.mentions), &text, &self.workspace);
         let prompt = match self.quote.take() {
             Some(q) => quoted_prompt(&q.text, q.turn + 1 == self.conv.turns.len() && q.span.0.key.0 > 0, &text),
             None => text.clone(),
         };
-        if !self.conv.can_read_images && self.attachments.iter().any(|a| matches!(a, Attachment::Image { .. })) {
-            self.show_flash(format!("{} can't read images", self.conv.agent.label()));
-            return;
-        }
         self.editor.clear();
         self.completion = None;
         self.history_pos = None;
@@ -57,7 +58,18 @@ impl Gx {
     /// Put an earlier prompt back in the box to change and send again.
     pub(crate) fn edit_prompt(&mut self, t: usize) {
         let Some(text) = self.conv.turns.get(t).map(|t| t.prompt.clone()) else { return };
-        self.attachments = self.conv.turns[t].attachments.clone();
+        self.attachments.clear();
+        // Images written into the text as `[name]` go back to being tokens.
+        for a in self.conv.turns[t].attachments.clone() {
+            match a {
+                Attachment::Image { .. } if text.contains(&format!("[{}]", a.name())) => {
+                    let image = Mention::image(a);
+                    self.mentions.retain(|m| m.token != image.token);
+                    self.mentions.push(image);
+                }
+                a => self.attachments.push(a),
+            }
+        }
         self.editor.set_text(&text);
         self.editor.select_all();
         self.quote = None;

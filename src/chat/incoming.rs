@@ -343,7 +343,8 @@ impl Gx {
                     if let Some(p) = std::env::var("GX_PROMPT").ok().filter(|_| self.conv.turns.is_empty()) {
                         // SAFETY: single-threaded at this point; clears the hook so it fires once.
                         unsafe { std::env::remove_var("GX_PROMPT") };
-                        self.editor.set_text(&p);
+                        // After GX_ATTACH's token, which is part of the text.
+                        self.editor.insert(&p);
                         self.submit(cx);
                     }
                     match std::env::var("GX_SHOW").as_deref() {

@@ -411,8 +411,8 @@ pub fn list_skills(workspace: &Path) -> Vec<Command> {
 }
 
 /// The `/word` or `@word` token the cursor is in, if any. A slash command
-/// can be typed anywhere (it moves to the front when picked), but not a
-/// path like `/usr/bin`.
+/// can be typed anywhere (it stays where it's typed), but not a path like
+/// `/usr/bin`.
 pub fn token_at(text: &str, cursor: usize) -> Option<(Trigger, std::ops::Range<usize>)> {
     let before = &text[..cursor];
     let start = before.rfind(char::is_whitespace).map_or(0, |i| i + before[i..].chars().next().unwrap().len_utf8());
