@@ -716,7 +716,7 @@ impl Gx {
                 }
                 cx.notify();
             })))
-            // The workspace cards (also ⌃Tab, or a pinch on the trackpad).
+            // The workspace cards (also ⌘R, ⌃Tab, or a pinch on the trackpad).
             .child(self.topbar_icon("workspace-cards", "icons/workspaces.svg", false, false).on_click(cx.listener(|_, _, _, cx| {
                 cx.emit(shell::ShellEvent::OpenCards);
             })))

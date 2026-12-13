@@ -156,7 +156,6 @@ impl Gx {
             link_menu: None,
             term: terminal::Terminal::default(),
             remote: panels::RemotePicker::default(),
-            run: run::Runner::default(),
             browser_mcp,
             sidebar: false,
             history_menu: false,
@@ -190,10 +189,6 @@ impl Gx {
         };
         gx.theme_sent = (gx.appearance, gx.custom_theme);
         gx._subscriptions = vec![
-            cx.on_app_quit(|this, _| {
-                this.end_previews();
-                async {}
-            }),
             cx.observe_window_activation(window, |this, window, cx| {
                 this.window_active = window.is_window_active();
                 // Catch up on what the background skipped (git status, say).

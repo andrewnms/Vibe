@@ -78,7 +78,7 @@ impl Shell {
             this.save(cx);
             async {}
         }));
-        // Closing the window (⌘W) also saves, and its shells stay for next launch.
+        // Closing the window (⌘W on its last workspace) also saves, and its shells stay for next launch.
         self._saver.push(cx.on_release(|this, cx| {
             crate::pty_host::quitting();
             this.save(cx);

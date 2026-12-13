@@ -416,18 +416,6 @@ fn build_catalog() -> Vec<Value> {
             json!({"command": string}),
             &["command"],
         ),
-        schema(
-            "run_list",
-            "List configured and detected Run targets and their running terminal tabs.",
-            json!({}),
-            &[],
-        ),
-        schema(
-            "run_stop",
-            "Stop a running Run target by name.",
-            json!({"name": string}),
-            &["name"],
-        ),
     ];
     workspaces.extend(browser_mcp::catalog().into_iter().filter_map(|mut tool| {
         match tool["name"].as_str()? {

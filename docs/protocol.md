@@ -49,7 +49,6 @@ GET /v1/changes?since=41&epoch=9f2c…&wait=20
 | `index:<project>` | `complete.index` | files or skills in that project change (checked every few seconds while a client is using the index) |
 | `jobs:<project>` | `jobs.list` | a command starts or ends |
 | `job:<id>` | `job.get` | that command prints output or ends |
-| `previews:<project>` | `previews.list` | a preview is shared or stops |
 | `desktop` | `desktop.status` | a desktop connects or disconnects |
 | `git:<project>` | `git.branches` | the phone switches or makes a branch or worktree there |
 | `ptys:<project>` | `pty.list` | a shell opens, closes, exits or changes its title |
@@ -173,7 +172,7 @@ Run    = { t, fg, bg, f }   // colours 0xRRGGBB or null for the default; f bits:
 
 | Method | | Result |
 |---|---|---|
-| `previews.list` | `project` | `[{name, share_url}]` |
+| `previews.list` | `project` | `[]` (kept for older phones; sharing was removed) |
 
 ## Desktop parity
 
@@ -189,7 +188,6 @@ What the desktop does and where it is in the protocol. Planned items are the nex
 | `/` agent commands, skills, Vibe actions | `chat.get.commands`, `complete.index` | done |
 | Files panel (browse, read) | `files.list`, `/v1/file` | done |
 | Run commands | `job.*` | done |
-| Previews | `previews.list` | done |
 | Model, effort and mode choice | `agents.list` config, `chat.start` choices, `chat.config` | done |
 | Branch picker, new branch or worktree | `git.branches`, `git.switch`, `git.worktree` | done |
 | Images and file attachments | `POST /v1/upload` + `chat.send.attachments` | planned |

@@ -1,7 +1,7 @@
 //! Projects and parallel tasks.
 //!
 //! The window's root view. It holds a `Gx` per open conversation, each with
-//! its own agent, folder, terminals and Run targets; those in a pane are
+//! its own agent, folder and terminals; those in a pane are
 //! drawn, and the rest keep working out of sight.
 //!
 //! A task is a git worktree of a project on its own `gx/…` branch, under
@@ -9,10 +9,11 @@
 //! without stepping on each other. When a task is done, Merge brings its
 //! branch into the project's checkout; Remove deletes the worktree.
 //!
-//! ⌃Tab shows the open workspaces as cards, most recently used first, the
-//! way a browser shows its tabs. They stay up once the keys are let go:
-//! Tab, ⇧Tab or the arrows move along, Enter or a click switches, Escape
-//! stays put.
+//! ⌃Tab or ⌘R shows the open workspaces as cards, most recently used first,
+//! the way a browser shows its tabs. They stay up once the keys are let go:
+//! Tab, ⇧Tab, the arrows or h j k l move along, typing filters by name,
+//! Enter or a click switches, Escape or ⌘R again stays put. ⌘1…⌘9 go
+//! straight to a workspace by the order they were opened.
 //!
 //! The window's workspaces are saved as you work (see `session`) and the
 //! first window reopens them, panes and all, on the next launch.
@@ -419,6 +420,8 @@ pub struct Shell {
     recent: Vec<u64>,
     /// The ⌃Tab cards: the views in the order shown, and the one picked.
     cycler: Option<(Vec<u64>, usize)>,
+    /// What's been typed to narrow the cards; None while not filtering.
+    card_filter: Option<String>,
     /// This window saves its workspaces for the next launch.
     persist: bool,
     last_saved: String,
