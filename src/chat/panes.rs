@@ -99,7 +99,11 @@ impl Gx {
             return;
         }
         if !kind.is_editor() {
-            if let Some((id, _)) = self.existing_workspace_pane(&kind, cx) {
+            if let Some((id, pane)) = self.existing_workspace_pane(&kind, cx) {
+                // A hidden terminal pane can outlive its last shell.
+                if kind == PaneKind::Terminal && pane.read(cx).term.tab_count() == 0 {
+                    pane.update(cx, |pane, _| { pane.open_terminal(); pane.activate_tool_tab(docks::Tool::Terminal); });
+                }
                 self.show_chat(id, window, cx);
                 return;
             }
@@ -125,6 +129,9 @@ impl Gx {
                         let tab = if kind == PaneKind::Files { workbench::Tab::Files } else { workbench::Tab::Changes };
                         pane.update(cx, |pane, cx| { pane.toggle_workbench(tab, cx); cx.notify(); });
                     }
+                    // Only hide the terminal: its shells keep running, and the
+                    // next toggle brings back the same session and scrollback.
+                    PaneKind::Terminal => self.put_away_chat(id, true, window, cx),
                     _ => self.close_chat(id, window, cx),
                 }
                 cx.notify();
@@ -488,6 +495,11 @@ impl Gx {
 
     /// Hide the pane and keep the conversation available in the Inbox.
     pub(crate) fn close_chat(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.put_away_chat(id, false, window, cx);
+    }
+
+    /// `keep`: a utility pane only leaves the screen; its shells keep running.
+    fn put_away_chat(&mut self, id: u64, keep: bool, window: &mut Window, cx: &mut Context<Self>) {
         let floating = self.floating_chats.iter().any(|f| f.id == id);
         if !self.chat_tree.contains(id) && !floating {
             return;
@@ -513,14 +525,15 @@ impl Gx {
         if let Some(index) = self.split_chats.iter().position(|(chat_id, _)| *chat_id == id) {
             let chat = self.split_chats[index].1.clone();
             let utility = chat.read(cx).pane_kind != PaneKind::Agent;
+            let end = utility && !keep;
             chat.update(cx, |chat, _| {
                 chat.hide_chat_view();
                 if !utility { chat.agent_parked = true; }
                 // Only conversations stay behind for the Inbox. Other panes
                 // end with their window: their shells, pages and editors.
-                if utility { chat.end_workspace_pane(); }
+                if end { chat.end_workspace_pane(); }
             });
-            if utility { self.split_chats.remove(index); }
+            if end { self.split_chats.remove(index); }
         }
         self.chat_drag = None;
         if self.chat_focus == id || self.chat_tree == shell::Node::Leaf(EMPTY_CHAT) {
@@ -616,7 +629,9 @@ impl Gx {
             let mut ids = Vec::new();
             self.chat_tree.leaves(&mut ids);
             let target = if self.chat_tree.contains(self.chat_focus) { self.chat_focus } else { ids[0] };
-            self.chat_tree.split_evenly(target, shell::Axis::Row, id);
+            // A hidden terminal comes back below, where it first opened.
+            let terminal = self.split_chats.iter().any(|(c, g)| *c == id && g.read(cx).pane_kind == PaneKind::Terminal);
+            self.chat_tree.split_evenly(target, if terminal { shell::Axis::Column } else { shell::Axis::Row }, id);
         }
         self.chat_focus = id;
         window.focus(&focus);
