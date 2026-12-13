@@ -344,9 +344,10 @@ impl Gx {
                         .child(div().text_color(rgb(INK)).child(format!("{}% left", window.left))));
                 }
             } else {
-                let message = if matches!(reading, Some(crate::agent_usage::Reading::Loading)) {
-                    "Loading usage…"
-                } else { "Usage unavailable" };
+                let message = match reading {
+                    Some(crate::agent_usage::Reading::Unavailable(why)) => *why,
+                    _ => "Loading usage…",
+                };
                 card = card.child(div().text_color(rgb(MUTED)).child(message));
             }
             indicator = indicator.child(div().absolute().bottom(px(24.))

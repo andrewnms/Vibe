@@ -40,6 +40,8 @@ pub fn executable(program: impl AsRef<std::ffi::OsStr>) -> Option<PathBuf> {
             home.join(".bun/bin"),
             home.join(".cargo/bin"),
             home.join(".opencode/bin"),
+            // Claude Code's older "local" install: reached through a shell alias, never on PATH.
+            home.join(".claude/local"),
         ]);
     }
     #[cfg(unix)]

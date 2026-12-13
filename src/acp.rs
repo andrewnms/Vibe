@@ -598,6 +598,15 @@ impl Agent {
         &self.label
     }
 
+    /// Runs Claude Code: the built-in, or your own `agents.json` entry for
+    /// its ACP adapter (same account, so the same usage limits).
+    pub fn is_claude_code(&self) -> bool {
+        self.id == "claude"
+            || self.env.iter().any(|(k, _)| k == "CLAUDE_CODE_EXECUTABLE")
+            || self.launches.iter().flat_map(|l| std::iter::once(&l.bin).chain(&l.args))
+                .any(|s| s.contains("claude-agent-acp") || s.contains("claude-code-acp"))
+    }
+
     pub fn from_id(id: &str) -> Option<Agent> {
         Self::all().into_iter().find(|a| a.id == id.trim())
     }
