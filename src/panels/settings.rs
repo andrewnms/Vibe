@@ -70,7 +70,6 @@ impl Gx {
         self.settings = true;
         self.exts.open = false;
         self.cookie_import.open = false;
-        self.pair_phone.open = false;
         self.ext_panels.focused = false;
         self.ext_panels.refresh_installed();
         self.agent_reg.open = false;

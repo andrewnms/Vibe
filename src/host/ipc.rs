@@ -11,7 +11,7 @@ use std::{
     process::{Command, Stdio},
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -50,9 +50,6 @@ enum Request {
     Transcript {
         transcript: Transcript,
     },
-    Preview {
-        preview: Preview,
-    },
     Workspace {
         workspace: super::workspace::Request,
     },
@@ -63,13 +60,6 @@ enum Request {
 struct Transcript {
     session: String,
     markdown: String,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Preview {
-    executable: PathBuf,
-    url: String,
-    cwd: PathBuf,
 }
 
 pub(crate) fn save_transcript(session: String, markdown: String) -> io::Result<()> {
@@ -89,40 +79,6 @@ pub(crate) fn save_transcript(session: String, markdown: String) -> io::Result<(
         return Err(io::Error::other(error));
     }
     Ok(())
-}
-
-pub(crate) fn open_preview(
-    executable: &Path,
-    url: &str,
-    cwd: &Path,
-) -> io::Result<(UnixStream, BufReader<UnixStream>)> {
-    let mut stream = connect_host()?;
-    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
-    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
-    protocol::write_line(
-        &mut stream,
-        &serde_json::to_value(Request::Preview {
-            preview: Preview {
-                executable: executable.to_owned(),
-                url: url.into(),
-                cwd: cwd.to_owned(),
-            },
-        })?,
-    )?;
-    let mut reader = BufReader::new(stream.try_clone()?);
-    let line = protocol::read_line(&mut reader)?
-        .ok_or_else(|| io::Error::other("Preview host disconnected."))?;
-    let reply: Value = serde_json::from_slice(&line)?;
-    if let Some(error) = reply["error"].as_str() {
-        return Err(io::Error::other(error));
-    }
-    stream.set_read_timeout(None)?;
-    Ok((stream, reader))
-}
-
-pub(super) fn call(params: Value) -> super::Result<Value> {
-    let stream = connect_host().map_err(|error| error.to_string())?;
-    control(stream, params, Duration::from_secs(20))
 }
 
 /// One control call on an open host connection.
@@ -160,10 +116,6 @@ fn retire_stale_host(path: &Path) {
         }
     };
     if info["build"].as_str() == Some(super::build_id()) {
-        return;
-    }
-    if info["managed"] != true {
-        eprintln!("vibe: the running Vibe Host is from another build. Restart it to pick up this version.");
         return;
     }
     if let Err(error) = stop_host(path) {
@@ -258,7 +210,7 @@ pub(crate) fn connect_host() -> io::Result<UnixStream> {
     }
 }
 
-pub(super) fn listen(dir: &Path, state: Arc<Mutex<super::State>>) -> io::Result<()> {
+pub(super) fn listen(dir: &Path) -> io::Result<()> {
     // The process-wide host lock is held before binding this path.
     let path = socket(dir);
     match std::fs::remove_file(&path) {
@@ -279,9 +231,8 @@ pub(super) fn listen(dir: &Path, state: Arc<Mutex<super::State>>) -> io::Result<
             }
             active.fetch_add(1, Ordering::AcqRel);
             let active = active.clone();
-            let state = state.clone();
             thread::spawn(move || {
-                let _ = serve(stream, state);
+                let _ = serve(stream);
                 active.fetch_sub(1, Ordering::AcqRel);
             });
         }
@@ -289,7 +240,7 @@ pub(super) fn listen(dir: &Path, state: Arc<Mutex<super::State>>) -> io::Result<
     Ok(())
 }
 
-fn serve(mut stream: UnixStream, state: Arc<Mutex<super::State>>) -> io::Result<()> {
+fn serve(mut stream: UnixStream) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -298,9 +249,17 @@ fn serve(mut stream: UnixStream, state: Arc<Mutex<super::State>>) -> io::Result<
     };
     let launch = match serde_json::from_slice::<Request>(&line)? {
         Request::Call { control } => {
-            let result = match super::call(&state, super::LOCAL, &control) {
-                Ok(result) => json!({"result": result}),
-                Err(error) => json!({"error": error}),
+            let result = match control["method"].as_str() {
+                Some("host.info") => json!({"result": {"build": super::build_id(), "pid": std::process::id()}}),
+                Some("host.shutdown") => {
+                    // Reply first; agents see their input close and exit.
+                    thread::spawn(|| {
+                        thread::sleep(Duration::from_millis(100));
+                        std::process::exit(0);
+                    });
+                    json!({"result": {"stopping": true}})
+                }
+                _ => json!({"error": "Unknown Vibe Host method."}),
             };
             return protocol::write_line(&mut stream, &result);
         }
@@ -310,7 +269,7 @@ fn serve(mut stream: UnixStream, state: Arc<Mutex<super::State>>) -> io::Result<
                     .ok_or_else(|| io::Error::other("No chat directory."))?;
                 std::fs::create_dir_all(&dir)?;
                 let name = crate::compose::chat_file_name(&transcript.session);
-                super::project::save_text(&dir.join(name), &transcript.markdown)
+                save_text(&dir.join(name), &transcript.markdown)
             })();
             let reply = match result {
                 Ok(()) => json!({"result": true}),
@@ -318,24 +277,10 @@ fn serve(mut stream: UnixStream, state: Arc<Mutex<super::State>>) -> io::Result<
             };
             return protocol::write_line(&mut stream, &reply);
         }
-        Request::Preview { preview } => {
-            return super::preview::serve(stream, &preview.executable, &preview.url, &preview.cwd);
-        }
         Request::Workspace { workspace } => {
             return super::workspace::serve(stream, reader, workspace);
         }
         Request::Launch(launch) => launch,
-    };
-    let (commands, control) = std::sync::mpsc::sync_channel(16);
-    let journal = match &launch {
-        Launch::Local { agent, cwd, .. } => {
-            super::journal::Journal::new(state, agent.clone(), cwd, None, commands)
-        }
-        Launch::Remote {
-            agent,
-            cwd,
-            profile,
-        } => super::journal::Journal::new(state, agent.clone(), cwd, Some(profile), commands),
     };
     let opened = match launch {
         Launch::Local {
@@ -375,102 +320,115 @@ fn serve(mut stream: UnixStream, state: Arc<Mutex<super::State>>) -> io::Result<
             }
         }
     });
-    let result = relay(&mut stream, &mut acp, receive, journal, control);
+    let result = relay(&mut stream, &mut acp, receive);
     let _ = stream.shutdown(std::net::Shutdown::Both);
     result
 }
 
-/// Desktop clients with a live agent connection, for `desktop.status`.
-pub(super) static DESKTOPS: AtomicUsize = AtomicUsize::new(0);
+/// Conversations open on some agent connection, by session id, with the
+/// connection that has them. Reopening one that another connection still
+/// drives (a turn finishing after its window closed) is refused.
+static SESSIONS: Mutex<Vec<(String, u64)>> = Mutex::new(Vec::new());
+static NEXT_CONNECTION: AtomicU64 = AtomicU64::new(1);
 
-struct Attached;
+/// One agent connection's conversation and whether a turn is running.
+struct Conversation {
+    connection: u64,
+    session: Option<String>,
+    /// The `session/new` or `session/load` request waiting for its answer,
+    /// with the session it loads.
+    opening: Option<(Value, Option<String>)>,
+    /// The running turn's `session/prompt` request id.
+    prompt: Option<Value>,
+}
 
-impl Attached {
+impl Conversation {
     fn new() -> Self {
-        DESKTOPS.fetch_add(1, Ordering::AcqRel);
-        Self
+        Self { connection: NEXT_CONNECTION.fetch_add(1, Ordering::Relaxed), session: None, opening: None, prompt: None }
     }
-}
 
-impl Drop for Attached {
-    fn drop(&mut self) {
-        DESKTOPS.fetch_sub(1, Ordering::AcqRel);
+    fn running(&self) -> bool {
+        self.prompt.is_some()
     }
-}
 
-fn relay(
-    stream: &mut UnixStream,
-    acp: &mut Acp,
-    input: std::sync::mpsc::Receiver<Value>,
-    mut journal: super::journal::Journal,
-    control: std::sync::mpsc::Receiver<super::journal::Command>,
-) -> io::Result<()> {
-    use std::sync::mpsc::RecvTimeoutError;
-    let mut installing = false;
-    let mut host_id: u64 = 1 << 52;
-    let mut detached = None;
-    let mut requests = std::collections::HashMap::<String, (Value, bool)>::new();
-    let mut desktop = Some(Attached::new());
-    loop {
-        while let Ok(command) = control.try_recv() {
-            use super::journal::Command;
-            match command {
-                Command::Prompt(text, extra) if !journal.running() => {
-                    host_id += 1;
-                    let session = journal.session().map(str::to_owned);
-                    let request = json!({"jsonrpc":"2.0","id":host_id,"method":"session/prompt",
-                        "params":{"sessionId":session,"prompt":[{"type":"text","text":text}]}});
-                    // The journal records what was typed; the agent also gets the attachments.
-                    journal.request(&request);
-                    let mut request = request;
-                    if !extra.is_empty() {
-                        request["params"]["prompt"]
-                            .as_array_mut()
-                            .unwrap()
-                            .push(json!({"type":"text","text":extra.trim_start()}));
-                    }
-                    let notice = json!({"jsonrpc":"2.0","method":"vibe/host_prompt",
-                        "params":{"sessionId":session,"requestId":host_id,"text":text}});
-                    if detached.is_none()
-                        && protocol::write_line(stream, &json!({"message": notice})).is_err()
-                    {
-                        detached = Some(Instant::now());
-                    }
-                    acp.send(request);
-                }
-                Command::Prompt(..) => journal.rejected_prompt(),
-                Command::Stop => {
-                    acp.notify("session/cancel", json!({"sessionId":journal.session()}))
-                }
-                Command::Approve(id, option) if requests.remove(&id.to_string()).is_some() => {
-                    acp.respond(
-                        id.clone(),
-                        json!({"outcome":{"outcome":"selected","optionId":option}}),
-                    );
-                    journal.resolved(&id);
-                    let notice = json!({"jsonrpc":"2.0","method":"vibe/host_approval","params":{"requestId":id,"option":option}});
-                    if detached.is_none()
-                        && protocol::write_line(stream, &json!({"message": notice})).is_err()
-                    {
-                        detached = Some(Instant::now());
-                    }
-                }
-                Command::Approve(_, _) => {}
+    /// Whether this connection may open the conversation `request` asks for.
+    fn may_open(&self, request: &Value) -> bool {
+        if request["method"] != "session/load" {
+            return true;
+        }
+        let Some(session) = request["params"]["sessionId"].as_str() else { return true };
+        SESSIONS.lock().unwrap().iter().all(|(open, owner)| open != session || *owner == self.connection)
+    }
+
+    /// Note a request from the desktop.
+    fn request(&mut self, request: &Value) {
+        match request["method"].as_str() {
+            Some("session/new") => self.opening = Some((request["id"].clone(), None)),
+            Some("session/load") => {
+                let session = request["params"]["sessionId"].as_str().map(str::to_owned);
+                self.opening = Some((request["id"].clone(), session));
+            }
+            Some("session/prompt") if self.session.as_deref() == request["params"]["sessionId"].as_str() => {
+                self.prompt = Some(request["id"].clone());
+            }
+            _ => {}
+        }
+    }
+
+    /// Note a message from the agent: answers to opening or prompting.
+    fn receive(&mut self, message: &Value) {
+        if !message["method"].is_null() {
+            return;
+        }
+        let id = &message["id"];
+        if self.prompt.as_ref() == Some(id) {
+            self.prompt = None;
+        }
+        if self.opening.as_ref().is_some_and(|(opening, _)| opening == id) {
+            let (_, loaded) = self.opening.take().unwrap();
+            if message.get("error").is_none() {
+                let session = message["result"]["sessionId"].as_str().map(str::to_owned).or(loaded);
+                self.attach(session);
             }
         }
+    }
+
+    fn attach(&mut self, session: Option<String>) {
+        let mut sessions = SESSIONS.lock().unwrap();
+        sessions.retain(|(_, owner)| *owner != self.connection);
+        if let Some(session) = &session {
+            sessions.push((session.clone(), self.connection));
+        }
+        self.session = session;
+    }
+}
+
+impl Drop for Conversation {
+    fn drop(&mut self) {
+        self.attach(None);
+    }
+}
+
+fn relay(stream: &mut UnixStream, acp: &mut Acp, input: std::sync::mpsc::Receiver<Value>) -> io::Result<()> {
+    use std::sync::mpsc::RecvTimeoutError;
+    let mut installing = false;
+    let mut detached = None;
+    let mut requests = std::collections::HashMap::<String, (Value, bool)>::new();
+    let mut conversation = Conversation::new();
+    loop {
         if detached.is_none() {
             match input.recv_timeout(Duration::from_millis(20)) {
                 Ok(message) => {
                     if let Some(request) = message.get("conversation") {
-                        if !journal.may_open(request)
-                            || (request["method"] == "session/prompt" && journal.running())
+                        if !conversation.may_open(request)
+                            || (request["method"] == "session/prompt" && conversation.running())
                         {
                             let error = json!({"jsonrpc":"2.0", "id": request["id"], "error":{"code":-32001,"message":"That conversation is already active in Vibe Host."}});
                             if protocol::write_line(stream, &json!({"message": error})).is_err() {
                                 detached = Some(Instant::now());
                             }
                         } else {
-                            journal.request(request);
+                            conversation.request(request);
                             acp.send(request.clone());
                         }
                     } else {
@@ -479,7 +437,6 @@ fn relay(
                                 if requests.remove(&id.to_string()).is_none() {
                                     continue;
                                 }
-                                journal.resolved(id);
                             }
                         }
                         acp.send(message);
@@ -501,7 +458,7 @@ fn relay(
         for event in acp.drain() {
             match event {
                 Incoming::Message(message) => {
-                    journal.receive(&message);
+                    conversation.receive(&message);
                     if detached.is_none()
                         && protocol::write_line(stream, &json!({"message": message})).is_err()
                     {
@@ -530,20 +487,40 @@ fn relay(
             }
         }
         if detached.is_some() {
-            desktop.take();
-            // A phone can still answer permissions through the host's
-            // journal. Anything else needs the desktop's native tools.
-            requests.retain(|_, (id, permission)| {
-                if !*permission {
-                    acp.respond_error(id.clone(), -32000, "The desktop client detached.");
+            // Nobody is left to answer the agent's questions: turn down
+            // permission requests so the turn can finish, and fail the rest,
+            // which need the desktop's native tools.
+            for (_, (id, permission)) in requests.drain() {
+                if permission {
+                    acp.respond(id, json!({"outcome":{"outcome":"cancelled"}}));
+                } else {
+                    acp.respond_error(id, -32000, "The desktop client detached.");
                 }
-                *permission
-            });
+            }
         }
         if detached.is_some_and(|since| {
-            !journal.running() || since.elapsed() >= Duration::from_secs(30 * 60)
+            !conversation.running() || since.elapsed() >= Duration::from_secs(30 * 60)
         }) {
             return Ok(());
         }
     }
+}
+
+// Use a unique staging file because separate desktop windows may save the same export.
+fn save_text(path: &Path, text: &str) -> io::Result<()> {
+    use std::io::Write;
+    let temp = path.with_extension(format!("{:016x}.tmp", rand::random::<u64>()));
+    let result = (|| {
+        let mut file = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(&temp)?;
+        file.write_all(text.as_bytes())?;
+        std::fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    result
 }

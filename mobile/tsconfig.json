@@ -1,4 +1,0 @@
-{
-  "extends": "nitro-ui-cli/tsconfig.json",
-  "include": ["src"]
-}

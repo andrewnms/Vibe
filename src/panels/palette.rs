@@ -153,9 +153,6 @@ impl Gx {
         if cfg!(target_os = "macos") {
             cmd("Browser: import cookies…", "", Act::ImportCookies);
         }
-        if cfg!(unix) {
-            cmd("Pair a phone…", "Vibe for iPhone and Android", Act::PairPhone);
-        }
         cmd("Storage…", "Worktrees, build output and caches taking space", Act::Storage);
         cmd("Keyboard shortcuts…", "", Act::Shortcuts);
         cmd("Changes", &crate::keymap::hint("ToggleChanges"), Act::Changes);
@@ -386,7 +383,6 @@ impl Gx {
                 self.open_browser(None);
                 self.open_cookie_import();
             }
-            Act::PairPhone => self.open_pair_phone(cx),
             Act::Storage => cx.emit(crate::shell::ShellEvent::OpenStorage),
             Act::Shortcuts => self.open_shortcuts(),
             Act::SearchWorkspace => self.open_code_search(window, cx),

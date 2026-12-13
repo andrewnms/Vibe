@@ -113,7 +113,6 @@ impl Gx {
             // Read now, for the extensions pinned to the top bar.
             ext_panels: ext_panel::Panels { installed: ext_panel::installed(), ..Default::default() },
             cookie_import: Default::default(),
-            pair_phone: Default::default(),
             agent_reg: Default::default(),
             editor_settings: *cx.global::<workbench::EditorSettings>(),
             code_search: panels::CodeSearch::default(),
@@ -190,10 +189,6 @@ impl Gx {
         };
         gx.theme_sent = (gx.appearance, gx.custom_theme);
         gx._subscriptions = vec![
-            cx.on_app_quit(|this, _| {
-                this.end_previews();
-                async {}
-            }),
             cx.observe_window_activation(window, |this, window, cx| {
                 this.window_active = window.is_window_active();
                 // Catch up on what the background skipped (git status, say).

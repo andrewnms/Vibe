@@ -223,7 +223,6 @@ pub(crate) struct Gx {
     pub(crate) exts: extensions::Panel,
     pub(crate) ext_panels: ext_panel::Panels,
     pub(crate) cookie_import: cookie_import::Dialog,
-    pub(crate) pair_phone: crate::pair_phone::Dialog,
     pub(crate) agent_reg: registry::Panel,
     pub(crate) editor_settings: workbench::EditorSettings,
     pub(crate) code_search: panels::CodeSearch,

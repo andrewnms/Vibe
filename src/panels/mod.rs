@@ -108,7 +108,6 @@ enum Act {
     Browser,
     BrowserSignIn,
     ImportCookies,
-    PairPhone,
     Storage,
     Shortcuts,
     SearchWorkspace,

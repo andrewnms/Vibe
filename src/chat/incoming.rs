@@ -24,7 +24,7 @@ impl Gx {
             if revision != self.remote_theme_revision {
                 let own = crate::app_state::is_own_theme_revision(revision.as_deref());
                 self.remote_theme_revision = revision;
-                // Another process (or a paired phone) changed it.
+                // Another process changed it.
                 if !own {
                     self.appearance = Appearance::from_id(&load_state("theme").unwrap_or_default());
                     self.custom_theme = load_state("theme_custom").and_then(|s| theme::Palette::decode(&s)).unwrap_or(theme::DEFAULT_CUSTOM);
@@ -42,7 +42,7 @@ impl Gx {
         self.tick_code_search(cx);
         self.tick_workbench(cx);
         self.tick_terminal(cx);
-        self.tick_run(cx);
+        self.tick_run();
         let mut changed = self.tick_auth() | self.tick_reconnect() | self.tick_agent_connection();
         let login_due = self.tick_remote_login(cx);
         let (checkpoints_changed, checkpoint_due) = self.tick_checkpoints(cx);
@@ -232,31 +232,6 @@ impl Gx {
     }
 
     pub(crate) fn handle(&mut self, v: Value, cx: &mut Context<Self>) {
-        if v["method"] == "vibe/host_prompt" {
-            let params = &v["params"];
-            if params["sessionId"].as_str() == self.conv.session_id.as_deref() {
-                if let (Some(id), Some(text)) = (params["requestId"].as_u64(), params["text"].as_str()) {
-                    self.conv.pending.insert(id, Pending::Prompt);
-                    self.conv.turns.push(Turn::new(text.into(), true));
-                    self.active = self.conv.turns.len() - 1;
-                    self.follow = true;
-                }
-            }
-            return;
-        }
-        if v["method"] == "vibe/host_approval" {
-            let params = &v["params"];
-            if let Some(option) = params["option"].as_str() {
-                for item in self.conv.turns.iter_mut().flat_map(|turn| &mut turn.items) {
-                    if let Item::Ask { request_id, chosen, .. } = item {
-                        if *request_id == params["requestId"] {
-                            *chosen = Some(option.to_owned());
-                        }
-                    }
-                }
-            }
-            return;
-        }
         let method = v.get("method").and_then(Value::as_str).map(str::to_string);
         let id = v.get("id").cloned();
         match (method, id) {
