@@ -30,6 +30,10 @@ fn retired_panes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<crate:
     if value == serde_json::json!({"Extension": "reels"}) {
         return Ok(Some(PaneKind::Reels));
     }
+    // The Changes list went with the git panel; its pane comes back as Files.
+    if value == "Changes" {
+        return Ok(Some(PaneKind::Files));
+    }
     Ok(Some(serde_json::from_value(value).unwrap_or(PaneKind::Agent)))
 }
 
@@ -102,14 +106,12 @@ pub struct SavedChat {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SavedTools {
-    /// "changes" or "files" while that panel is open.
+    /// "files" while that panel is open.
     pub workbench: Option<String>,
     /// The file open in the editor, relative to the workspace.
     pub file: Option<String>,
     /// Other files kept in the editor, without a visible tab strip.
     pub open_files: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub diff: Option<crate::workbench::Change>,
     pub terminal_open: bool,
     pub terminal_tabs: usize,
     /// The terminal host's ids for the shell tabs, so they reconnect.
@@ -260,10 +262,7 @@ impl crate::chat::Gx {
     }
 
     pub(crate) fn saved_tools(&self) -> SavedTools {
-        let workbench = self.bench.open.then(|| match self.bench.tab {
-            Some(crate::workbench::Tab::Files) => "files".to_string(),
-            _ => "changes".to_string(),
-        });
+        let workbench = self.bench.open.then(|| "files".to_string());
         let (terminal_ids, terminal_front, terminal_layouts) = self.kept_terminals();
         SavedTools {
             terminal_ids,
@@ -272,7 +271,6 @@ impl crate::chat::Gx {
             workbench,
             file: self.bench.viewing_path().map(str::to_string),
             open_files: self.editor_open_files(),
-            diff: self.editor_current_diff(),
             terminal_open: self.term.open,
             terminal_tabs: self.term.tab_count(),
         }
@@ -342,9 +340,8 @@ impl crate::chat::Gx {
         }
         // Older sessions stored tools on the workspace itself. Move those
         // surfaces into peer panes, reconnecting any saved terminal sessions.
-        if let Some(tab) = &tools.workbench {
-            let kind = if tab == "files" { crate::chat::PaneKind::Files } else { crate::chat::PaneKind::Changes };
-            self.open_workspace_pane(kind, window, cx);
+        if tools.workbench.is_some() {
+            self.open_workspace_pane(crate::chat::PaneKind::Files, window, cx);
         }
         for file in &tools.open_files {
             if self.workspace.join(file).is_file() {

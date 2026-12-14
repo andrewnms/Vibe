@@ -49,8 +49,6 @@ impl Gx {
             &mut self.query
         } else if self.settings && self.picker.editing_hex {
             &mut self.picker.hex
-        } else if self.bench.editing_message {
-            &mut self.bench.message
         } else if self.bench.field_ref().is_some() {
             self.bench.field().unwrap()
         } else if self.bench.editing_code {
@@ -62,7 +60,7 @@ impl Gx {
 
     /// Whether typing goes to a one-line field in a side panel rather than the prompt.
     pub(crate) fn side_input(&self) -> bool {
-        self.bench.editing_message || self.bench.editing_code || self.bench.field_ref().is_some() || (self.settings && self.picker.editing_hex)
+        self.bench.editing_code || self.bench.field_ref().is_some() || (self.settings && self.picker.editing_hex)
     }
 
     /// Show `/command` or `@file` suggestions for the token under the cursor.
@@ -174,7 +172,6 @@ impl Gx {
                 }
             }
             "history" => self.toggle_sidebar(),
-            "changes" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Changes)),
             "files" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Files)),
             "terminal" => cx.emit(shell::ShellEvent::OpenPane(PaneKind::Terminal)),
             "export" => self.export(cx),
@@ -699,8 +696,6 @@ impl EntityInputHandler for Gx {
         }
         if self.palette.is_some() {
             self.query.ime_marked()
-        } else if self.bench.editing_message {
-            self.bench.message.ime_marked()
         } else if let Some(f) = self.bench.field_ref() {
             f.ime_marked()
         } else if self.bench.editing_code {

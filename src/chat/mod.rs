@@ -16,7 +16,6 @@ mod panes;
 mod permissions;
 mod prompt;
 mod setup;
-mod side_task;
 mod sidebar;
 pub(crate) mod transcript;
 mod turn_checkpoints;
@@ -62,7 +61,6 @@ use crate::{
 pub(crate) use format::*;
 pub(crate) use layout::*;
 pub(crate) use model::*;
-pub(crate) use side_task::{SideKind, SIDE_MARK};
 pub(crate) use widgets::*;
 
 /// The link menu opened by clicking a link in a reply.
@@ -91,15 +89,13 @@ pub enum PaneKind {
     Editor,
     File(String),
     Files,
-    Changes,
-    Diff(crate::workbench::Change),
     Terminal,
     Reels,
 }
 
 impl PaneKind {
     pub(crate) fn is_editor(&self) -> bool {
-        matches!(self, Self::Editor | Self::File(_) | Self::Files | Self::Changes | Self::Diff(_))
+        matches!(self, Self::Editor | Self::File(_) | Self::Files)
     }
 }
 
@@ -307,6 +303,4 @@ pub(crate) struct Gx {
     pub(crate) pulse_since: Instant,
     /// Snapshots around each turn, for its diff and undo.
     pub(crate) checkpoints: turn_checkpoints::Checkpoints,
-    /// A one-off prompt in a hidden session (a commit message, say).
-    pub(crate) side_task: Option<side_task::SideTask>,
 }

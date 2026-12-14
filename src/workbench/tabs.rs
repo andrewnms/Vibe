@@ -14,10 +14,6 @@ impl Gx {
         self.bench.files().filter_map(|file| file.path().map(str::to_string)).collect()
     }
 
-    pub(crate) fn editor_current_diff(&self) -> Option<Change> {
-        match &self.bench.doc { Some(Doc::Diff { change, .. }) => Some(change.clone()), _ => None }
-    }
-
     pub(crate) fn navigation_tab(&self) -> Option<NavigationTab> {
         match &self.bench.doc {
             None => Some(NavigationTab::Agent),
@@ -100,9 +96,6 @@ impl Gx {
     pub(super) fn try_save_current_file(&mut self, quiet: bool) {
         let dir = Directory::from_view(self);
         let file = &mut self.bench.file;
-        if file.dirty() {
-            self.bench.last_poll = None;
-        }
         if let Some(notice) = file.save(&dir, quiet) {
             self.set_notice(notice);
         }
@@ -135,7 +128,6 @@ impl Gx {
             self.set_notice(notice);
         }
         if changed {
-            self.bench.last_poll = None;
             cx.notify();
         }
     }

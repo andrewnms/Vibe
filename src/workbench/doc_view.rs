@@ -1,91 +1,16 @@
-//! Drawing what opens in the main pane: diffs, files, media, markdown and the find bar.
+//! Drawing what opens in the main pane: files, media, markdown and the find bar.
 
 use super::*;
 
 impl Gx {
-    /// The diff or file open in the main pane, in place of the conversation.
+    /// The file open in the main pane, in place of the conversation.
     pub fn render_doc(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let b = &self.bench;
-        let (path, staged_note) = match b.doc.as_ref()? {
-            Doc::Tool(_) => return None,
-            Doc::Diff { change, .. } => (change.path.clone(), Some(change.staged)),
-            Doc::File => (b.file.viewing.as_ref()?.path.clone(), None),
-            Doc::TurnDiff(diff) => return Some(self.render_turn_diff(diff, width, cx)),
-        };
-        let close = icon_button("doc-close", "✕").on_click(cx.listener(|this, _, _, cx| {
-            this.close_doc();
-            cx.notify();
-        }));
-        let mut header = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap_2()
-            .border_b_1()
-            .border_color(rgba(0x0000000d));
-        if let Some(staged) = staged_note {
-            header = header.h(px(40.)).px_4().child(file_icons::icon(file_name(&path))).child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .items_baseline()
-                    .gap_2()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .child(div().flex_none().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(rgb(INK)).child(file_name(&path).to_string()))
-                    .child(div().flex_1().min_w_0().one_line_ellipsis().text_size(px(11.5)).text_color(rgb(FAINT)).child(path.clone()))
-                    .child(div().flex_none().text_size(px(11.)).text_color(rgb(MUTED)).child(if staged { "Staged" } else { "Working tree" })),
-            );
-        }
         let body = match b.doc.as_ref()? {
-            Doc::Diff { change, lines } => {
-                let deleted = change.status == 'D';
-                let open_path = path.clone();
-                header = header
-                    .child(
-                        div()
-                            .flex()
-                            .flex_none()
-                            .gap_1()
-                            .font_family(crate::platform::MONO_FONT)
-                            .text_size(px(11.))
-                            .when(change.added > 0, |d| d.child(div().text_color(rgb(ADD_FG)).child(format!("+{}", change.added))))
-                            .when(change.removed > 0, |d| d.child(div().text_color(rgb(DEL_FG)).child(format!("−{}", change.removed)))),
-                    )
-                    .when(!deleted, |d| {
-                        d.child(text_button("doc-open-file", "Edit file").on_click(cx.listener(move |this, _, _, cx| {
-                            this.view_file(&open_path, cx);
-                            cx.notify();
-                        })))
-                    })
-                    .child({
-                        let c = change.clone();
-                        text_button("doc-stage", if change.staged { "Unstage" } else { "Stage" }).on_click(cx.listener(move |this, _, _, cx| {
-                            let p = vec![c.path.clone()];
-                            if c.staged {
-                                this.git_action(cx, move |dir| unstage(dir, &p));
-                            } else {
-                                this.git_action(cx, move |dir| stage(dir, &p));
-                            }
-                            this.close_doc();
-                            cx.notify();
-                        }))
-                    });
-                match b.diff_images.as_ref().filter(|images| images.key == change.key()) {
-                    Some(images) => self.render_image_diff(images, change, width),
-                    None => self.render_diff_view(lines, &lang_for(&path), width, None, cx),
-                }
-            }
-            Doc::File => {
-                let v = b.file.viewing.as_ref()?;
-                self.render_file_body(v, width, cx)
-            }
-            Doc::TurnDiff(_) | Doc::Tool(_) => return None,
+            Doc::Tool(_) => return None,
+            Doc::TurnDiff(diff) => return Some(self.render_turn_diff(diff, width, cx)),
+            Doc::File => self.render_file_body(b.file.viewing.as_ref()?, width, cx),
         };
-        if staged_note.is_some() {
-            header = header.child(close);
-        }
         let top = if self.pane_kind == crate::chat::PaneKind::Editor {
             crate::chat::editor_header_top(self.under_bar)
         } else if self.chat_only && self.under_bar { 76. } else { 38. };
@@ -95,7 +20,6 @@ impl Gx {
                 cx.stop_propagation();
             }))
             .child(self.render_editor_tab_bar(cx))
-            .when(staged_note.is_some(), |d| d.child(header))
             .child(body);
         if let Some((n, _)) = &b.notice {
             col = col.child(
@@ -161,7 +85,6 @@ impl Gx {
             None => "Agent".to_string(),
             Some(Doc::File) => "Editor".to_string(),
             Some(Doc::Tool(t)) => t.label().to_string(),
-            Some(Doc::Diff { change, .. }) => file_name(&change.path).to_string(),
             Some(Doc::TurnDiff(_)) => "Changes".to_string(),
         };
         let close_button = |id: ElementId| div().id(id)
@@ -363,46 +286,6 @@ impl Gx {
 
     /// An image's diff: the old and new pictures side by side, under the
     /// same OLD and NEW columns as a text diff.
-    fn render_image_diff(&self, images: &DiffImages, change: &Change, width: f32) -> AnyElement {
-        let side_width = (width / 2.).max(1.);
-        let format = change.path.rsplit('.').next().unwrap_or("image").to_ascii_uppercase();
-        let (max_w, max_h) = ((side_width - 32.).max(40.), 640.);
-        let side = |image: &Option<DiffImage>, missing: &'static str| {
-            let body = match image {
-                Some(side) => {
-                    // Size the box to the scaled picture, so it isn't left
-                    // its full height with the picture centred in it.
-                    let picture = gpui::img(side.image.clone()).object_fit(gpui::ObjectFit::Contain);
-                    let picture = match side.size.filter(|(w, h)| *w > 0. && *h > 0.) {
-                        Some((w, h)) => {
-                            let scale = (max_w / w).min(max_h / h).min(1.);
-                            picture.w(px(w * scale)).h(px(h * scale))
-                        }
-                        None => picture.max_w(px(max_w)).max_h(px(max_h)),
-                    };
-                    div().flex().flex_col().items_center().gap_3()
-                        .child(picture)
-                        .child(div().text_size(px(11.5)).text_color(rgb(FAINT)).child(format!("{format} · {}", byte_size(side.bytes))))
-                }
-                None => div().pt_6().text_size(px(12.)).text_color(rgb(FAINT)).child(missing),
-            };
-            div().w(px(side_width)).flex().flex_col().items_center().py_5().px_4().child(body)
-        };
-        let old_missing = if matches!(change.status, '?' | 'A') { "New file" } else { "Couldn't read the old version" };
-        let new_missing = if change.status == 'D' { "Deleted" } else { "Couldn't read the new version" };
-        div().flex_1().min_h_0().flex().flex_col()
-            .child(div().w(px(side_width * 2.)).h(px(26.)).flex().flex_none().items_center()
-                .bg(rgb(0xf7f7f8)).border_b_1().border_color(rgba(0x0000000d))
-                .font_family(crate::platform::MONO_FONT).text_size(px(10.)).text_color(rgb(FAINT))
-                .child(div().w(px(side_width)).h_full().flex().items_center().px_3().border_r_1().border_color(rgba(0x0000000d)).child("OLD"))
-                .child(div().w(px(side_width)).h_full().flex().items_center().px_3().child("NEW")))
-            .child(div().id("image-diff-scroll").flex_1().min_h_0().overflow_y_scroll()
-                .child(div().flex().items_start()
-                    .child(side(&images.old, old_missing).border_r_1().border_color(rgba(0x0000000d)))
-                    .child(side(&images.new, new_missing))))
-            .into_any_element()
-    }
-
     pub(super) fn render_file_body(&self, v: &Viewed, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let b = &self.bench;
         if let Some(media) = &b.file.media_preview {

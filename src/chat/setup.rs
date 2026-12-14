@@ -172,7 +172,6 @@ impl Gx {
             pulse: 1.,
             pulse_since: Instant::now(),
             checkpoints: Default::default(),
-            side_task: None,
         };
         gx.theme_sent = (gx.appearance, gx.custom_theme);
         gx._subscriptions = vec![

@@ -428,8 +428,7 @@ impl Gx {
                 div().id("no-folder").text_size(px(12.5)).text_color(rgb(INK))
                     .cursor_pointer().hover(|s| s.text_color(rgb(ACCENT))).child("No folder")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(shell::ShellEvent::NewBlankWorkspace))),
-            ))
-            .children((!needs_folder).then(|| self.render_branch_picker(cx)).flatten());
+            ));
         let mut col = div().w(px(prompt_width)).max_w_full().flex().flex_col().gap_3().child(picker);
         if !needs_folder {
             col = col.child(self.render_input(prompt_width, canvas_height, fit_height, cx));

@@ -54,7 +54,6 @@ pub fn menus() -> Vec<Menu> {
             items: vec![
                 MenuItem::action("Search…", TogglePalette),
                 MenuItem::action("Conversation History", ToggleHistory),
-                MenuItem::action("Changes", ToggleChanges),
                 MenuItem::action("Files", ToggleFiles),
                 MenuItem::action("Terminal", ToggleTerminal),
                 MenuItem::separator(),

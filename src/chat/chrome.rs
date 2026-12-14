@@ -472,18 +472,6 @@ impl Gx {
                             cx.notify();
                         }),
                     ))
-                    .child(
-                        self.topbar_icon(
-                            "top-changes",
-                            "icons/branch.svg",
-                            self.workspace_pane_shown(&PaneKind::Changes, cx),
-                            self.bench.change_count() > 0,
-                        )
-                        .on_click(cx.listener(|_, _, _, cx| {
-                            cx.emit(shell::ShellEvent::TogglePane(PaneKind::Changes));
-                            cx.notify();
-                        })),
-                    )
                     .child(self.topbar_icon("top-terminal", "icons/terminal.svg", self.workspace_pane_shown(&PaneKind::Terminal, cx), false).on_click(cx.listener(
                         |_, _, _, cx| {
                             cx.emit(shell::ShellEvent::TogglePane(PaneKind::Terminal));

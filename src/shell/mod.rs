@@ -60,8 +60,7 @@ use crate::{
 };
 
 use git::*;
-pub(crate) use git::{branch_worktree, checkouts, create_worktree, project_of};
-use git::sweep_branch_worktrees;
+pub(crate) use git::{create_worktree, project_of};
 use helpers::*;
 pub(crate) use motion::LayoutMotion;
 use external_worktrees::{ExternalWorktree, WorktreeSource};
@@ -94,12 +93,6 @@ pub enum ShellEvent {
     /// Fill the window with this pane, or put the layout back.
     ToggleZoom,
     ClosePane,
-    /// The workspace's own chat moved to another checkout (a worktree on
-    /// another branch); the chats split off beside it stay where they are.
-    FolderChanged(PathBuf),
-    /// A pane left a folder (moved to another checkout, or closed): the
-    /// branch worktrees no pane is in any more can go.
-    LeftFolder,
     /// A sidebar was pinned or unpinned: the panes make room or take it back.
     PinsChanged,
     /// The top bar icon preference changed: every pane must redraw.

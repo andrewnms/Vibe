@@ -151,7 +151,6 @@ impl Gx {
             cmd("Reels", "Instagram Reels or TikTok", Act::Reels);
         }
         cmd("Keyboard shortcuts…", "", Act::Shortcuts);
-        cmd("Changes", &crate::keymap::hint("ToggleChanges"), Act::Changes);
         cmd("Files", &crate::keymap::hint("ToggleFiles"), Act::Files);
         cmd("Search workspace…", &crate::keymap::hint("SearchWorkspace"), Act::SearchWorkspace);
         if !self.conv.turns.is_empty() {
@@ -335,7 +334,6 @@ impl Gx {
             Act::SearchWorkspace => self.open_code_search(window, cx),
             Act::SaveFile => self.save_file(),
             Act::FindInFile { replace } => self.open_find(replace),
-            Act::Changes => cx.emit(crate::shell::ShellEvent::OpenPane(crate::chat::PaneKind::Changes)),
             Act::Files => cx.emit(crate::shell::ShellEvent::OpenPane(crate::chat::PaneKind::Files)),
             Act::Appearance(a) => self.set_appearance(a, cx),
             Act::Zoom(z) => self.set_zoom(z, cx),

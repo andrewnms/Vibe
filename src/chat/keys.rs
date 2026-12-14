@@ -26,7 +26,6 @@ impl Gx {
         let root = edit!(root, Newline, |this| {
             if this.bench.editing_find {
                 this.find_step(false)
-            } else if this.bench.editing_repo {
             } else {
                 this.ed().insert("\n")
             }
@@ -115,11 +114,6 @@ impl Gx {
                 cx.notify();
                 return;
             }
-            if this.bench.editing_message {
-                this.commit_changes(false, cx);
-                cx.notify();
-                return;
-            }
             if this.bench.editing_find {
                 this.find_step(true);
                 cx.notify();
@@ -127,11 +121,6 @@ impl Gx {
             }
             if this.bench.editing_replace {
                 this.replace_one();
-                cx.notify();
-                return;
-            }
-            if this.bench.editing_repo {
-                this.publish_repo(cx);
                 cx.notify();
                 return;
             }
@@ -261,12 +250,8 @@ impl Gx {
             } else if std::mem::take(&mut this.shortcuts) {
                 this.recording = None;
             } else if this.palette.take().is_some() || std::mem::take(&mut this.settings) || this.dismiss_file_menu() {
-            } else if this.bench.editing_message {
-                this.bench.editing_message = false;
             } else if this.bench.editing_find || this.bench.editing_replace {
                 this.close_find();
-            } else if this.bench.editing_repo {
-                this.cancel_publish();
             } else if this.bench.editing_code {
                 if this.bench.file.code.selected_text().is_some() {
                     let c = this.bench.file.code.cursor();
@@ -378,10 +363,6 @@ impl Gx {
         .on_action(cx.listener(|this, _: &CycleAppearance, _, cx| this.set_appearance(this.appearance.next(), cx)))
         .on_action(cx.listener(|this, _: &ToggleTopbarIcons, _, cx| {
             this.set_topbar_icons_auto_hide(!crate::app_state::topbar_icons_auto_hide(), cx)
-        }))
-        .on_action(cx.listener(|_, _: &ToggleChanges, _, cx| {
-            cx.emit(shell::ShellEvent::TogglePane(PaneKind::Changes));
-            cx.notify();
         }))
         .on_action(cx.listener(|_, _: &ToggleTerminal, _, cx| {
             cx.emit(shell::ShellEvent::TogglePane(PaneKind::Terminal));

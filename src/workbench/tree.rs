@@ -54,23 +54,6 @@ pub(super) fn build_tree(paths: &[&str]) -> Vec<Node> {
     root
 }
 
-/// Fold chains of folders that hold only one folder ("src/main/java").
-pub(super) fn compact(nodes: Vec<Node>) -> Vec<Node> {
-    nodes
-        .into_iter()
-        .map(|mut n| {
-            while n.dir && n.children.len() == 1 && n.children[0].dir {
-                let child = n.children.pop().unwrap();
-                n.name = format!("{}/{}", n.name, child.name);
-                n.path = child.path;
-                n.children = child.children;
-            }
-            n.children = compact(n.children);
-            n
-        })
-        .collect()
-}
-
 pub(super) fn flatten<'a>(nodes: &'a [Node], depth: usize, open: &dyn Fn(&Node) -> bool, out: &mut Vec<(&'a Node, usize)>) {
     for n in nodes {
         out.push((n, depth));
@@ -124,16 +107,6 @@ pub(super) fn is_markdown_file(path: &str) -> bool {
 
 pub(super) fn mtime(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
-}
-
-pub(super) fn status_style(c: &Change) -> (&'static str, u32) {
-    match c.status {
-        '?' => ("U", ADD_FG),
-        'A' => ("A", ADD_FG),
-        'D' => ("D", DEL_FG),
-        'R' => ("R", 0x2b6cb0),
-        _ => ("M", MOD_FG),
-    }
 }
 
 pub(super) fn visible_file_rows(tree: &[Node], open: &HashSet<String>) -> Vec<(Node, usize)> {

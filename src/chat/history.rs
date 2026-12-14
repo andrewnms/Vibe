@@ -3,6 +3,10 @@
 
 use super::*;
 
+/// Prompts that started with this were gx's own hidden sessions (commit
+/// messages); keep them out of the history.
+const SIDE_MARK: &str = "[gx]";
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct History {
     rows: Vec<LocalChat>,

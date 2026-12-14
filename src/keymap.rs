@@ -80,7 +80,6 @@ commands! {
     ],
     "Panels" => [
         (ToggleHistory, "Conversation history", App, ["cmd-shift-h"]),
-        (ToggleChanges, "Changes (source control)", App, ["cmd-shift-g"]),
         (ToggleFiles, "Files", App, ["cmd-shift-o"]),
         (ToggleTerminal, "Terminal", App, ["ctrl-`", "cmd-j"]),
     ],

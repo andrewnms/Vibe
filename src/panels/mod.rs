@@ -82,7 +82,6 @@ enum Act {
     File(String),
     SaveFile,
     FindInFile { replace: bool },
-    Changes,
     Files,
 }
 

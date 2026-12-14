@@ -165,66 +165,6 @@ fn tree_sorts_dirs_first() {
 }
 
 #[test]
-fn compacts_single_folder_chains() {
-    let t = compact(build_tree(&["examples/ios/server.py", "src/a.rs", "src/b/c.rs"]));
-    let names: Vec<_> = t.iter().map(|n| n.name.as_str()).collect();
-    assert_eq!(names, ["examples/ios", "src"]);
-    assert_eq!(t[0].path, "examples/ios");
-}
-
-#[test]
-fn reads_renames_in_numstat() {
-    let m = numstat("3\t1\ta.rs\0");
-    assert_eq!(m.get("a.rs"), Some(&(3, 1)));
-    let m = numstat("2\t0\t\0old.rs\0new.rs\0");
-    assert_eq!(m.get("new.rs"), Some(&(2, 0)));
-}
-
-#[test]
-fn sync_pulls_and_pushes_but_never_merges() {
-    let base = std::env::temp_dir().join(format!("gx-sync-{:x}", rand::random::<u64>()));
-    let (origin, a, b) = (base.join("origin.git"), base.join("a"), base.join("b"));
-    std::fs::create_dir_all(&base).unwrap();
-    let run = |dir: &std::path::Path, args: &[&str]| {
-        let out = std::process::Command::new("git").args(args).current_dir(dir).output().unwrap();
-        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    };
-    run(&base, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
-    run(&base, &["clone", "-q", &origin.to_string_lossy(), "a"]);
-    for dir in [&a] {
-        run(dir, &["config", "user.email", "t@t"]);
-        run(dir, &["config", "user.name", "t"]);
-    }
-    run(&a, &["commit", "-q", "--allow-empty", "-m", "one"]);
-    let da = Directory { path: a.clone() };
-    // No upstream yet: sync publishes the branch.
-    assert!(sync(&da).unwrap().starts_with("Published main"));
-    assert_eq!(sync(&da).unwrap(), "Up to date");
-
-    run(&base, &["clone", "-q", &origin.to_string_lossy(), "b"]);
-    run(&b, &["config", "user.email", "t@t"]);
-    run(&b, &["config", "user.name", "t"]);
-    let db = Directory { path: b.clone() };
-
-    // Ahead: pushes.
-    run(&a, &["commit", "-q", "--allow-empty", "-m", "two"]);
-    run(&a, &["commit", "-q", "--allow-empty", "-m", "three"]);
-    assert_eq!(sync(&da).unwrap(), "Pushed 2 commits");
-    // Behind: fetches and fast-forwards.
-    assert_eq!(sync(&db).unwrap(), "Pulled 2 commits");
-
-    // Both moved on: says so and leaves both alone.
-    run(&a, &["commit", "-q", "--allow-empty", "-m", "from a"]);
-    assert_eq!(sync(&da).unwrap(), "Pushed 1 commit");
-    run(&b, &["commit", "-q", "--allow-empty", "-m", "from b"]);
-    let err = sync(&db).unwrap_err();
-    assert!(err.contains("both moved on"), "{err}");
-    let head = git(&db, &["log", "-1", "--format=%s"]).unwrap();
-    assert_eq!(head.trim(), "from b");
-    std::fs::remove_dir_all(&base).unwrap();
-}
-
-#[test]
 fn markdown_preview_styles_keep_unicode_on_character_boundaries() {
     let (text, spans) = md::inline("**`x`**—[a link](SPEC.md)");
     let styles = markdown_span_styles(&spans);
@@ -233,23 +173,6 @@ fn markdown_preview_styles_keep_unicode_on_character_boundaries() {
     assert_eq!(styles[0].1.font_weight, Some(FontWeight::SEMIBOLD));
     assert!(styles[0].1.background_color.is_some());
     assert!(ranges.iter().all(|range| text.get(range.clone()).is_some()));
-}
-
-#[test]
-fn change_rows_handle_large_lists_and_collapsed_folders() {
-    let changes = (0..100_000).map(|i| Change {
-        path: format!("glyphs/U{i:06}.svg"), status: '?', staged: false, added: 0, removed: 0,
-    }).collect();
-    let status = Status { repo: true, changes, ..Default::default() };
-    let rows = change_rows(&status, &HashSet::new());
-    assert_eq!(rows.len(), 100_002);
-    assert!(matches!(&rows[0], ChangeRow::Section(false, 100_000)));
-    assert!(matches!(&rows[1], ChangeRow::Directory(false, node, 0) if node.path == "glyphs"));
-    assert!(matches!(&rows[100_001], ChangeRow::File(_, 1)));
-    let collapsed = HashSet::from([key(false, "glyphs")]);
-    assert_eq!(visible_change_rows(&rows, &collapsed).len(), 2);
-    let collapsed = HashSet::from([key(false, "")]);
-    assert_eq!(visible_change_rows(&rows, &collapsed).len(), 1);
 }
 
 #[test]
@@ -274,21 +197,4 @@ fn file_tree_rows_cover_large_expanded_folder() {
     let rows = visible_file_rows(&tree, &HashSet::from(["glyphs".to_string()]));
     assert_eq!(rows.len(), 100_001);
     assert_eq!(rows.last().unwrap().0.path, "glyphs/file-099999");
-}
-
-#[test]
-fn repository_probe_distinguishes_non_repository_from_transient_failure() {
-    assert_eq!(repo_probe(Ok("true\n".into())), Ok(true));
-    assert_eq!(repo_probe(Ok("false\n".into())), Ok(false));
-    assert_eq!(repo_probe(Err("fatal: not a git repository (or any of the parent directories): .git".into())), Ok(false));
-    assert!(repo_probe(Err("Vibe Host closed without a workspace reply.".into())).is_err());
-    assert!(repo_probe(Err("fatal: unable to access repository: Permission denied".into())).is_err());
-    assert!(repo_probe(Ok(String::new())).is_err());
-
-    let root = std::env::temp_dir().join(format!("gx-repo-probe-{:x}", rand::random::<u64>()));
-    std::fs::create_dir(&root).unwrap();
-    let dir = Directory { path: root.clone() };
-    assert!(!read_status(&dir).unwrap().repo);
-    std::fs::remove_dir(&root).unwrap();
-    assert!(read_status(&dir).is_err());
 }

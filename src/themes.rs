@@ -298,7 +298,6 @@ impl Gx {
                         if this.picker.slot != Some(i) {
                             this.open_slot(i);
                         }
-                        this.bench.editing_message = false;
                         this.bench.editing_code = false;
                         this.picker.editing_hex = true;
                         this.picker.hex.select_all();

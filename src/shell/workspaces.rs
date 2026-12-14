@@ -69,7 +69,6 @@ impl Shell {
         }
         shell.record_navigation(cx);
         // Branch worktrees from the last launch that nothing came back in.
-        shell.sweep_worktrees(cx);
         let real_folder = workspace.is_dir() && workspace != Path::new("/");
         if restored {
             // A folder named on the command line opens beside what came back.
@@ -190,15 +189,6 @@ impl Shell {
                         this.zoomed = !this.zoomed;
                     }
                     ShellEvent::ClosePane => this.close_pane(id, window, cx),
-                    ShellEvent::FolderChanged(path) => {
-                        if let Some(v) = this.views.iter_mut().find(|v| v.id == id) {
-                            v.path = path.clone();
-                        }
-                        this.refresh_tasks(cx);
-                        this.set_focus(id, window, cx);
-                        this.sweep_worktrees(cx);
-                    }
-                    ShellEvent::LeftFolder => this.sweep_worktrees(cx),
                     ShellEvent::PinsChanged => {}
                     ShellEvent::TopbarIconsChanged => this.redraw_chats(cx),
                     ShellEvent::TextSizeChanged(zoom) => {
@@ -354,19 +344,6 @@ impl Shell {
         self.set_focus(id, window, cx);
     }
 
-    /// Remove, off the main thread, the branch worktrees that no pane in
-    /// this window is in and that hold no work.
-    pub(super) fn sweep_worktrees(&self, cx: &mut Context<Self>) {
-        let mut in_use = Vec::new();
-        for v in &self.views {
-            let g = v.gx.read(cx);
-            in_use.push(g.workspace.clone());
-            in_use.extend(g.split_chats.iter().map(|(_, c)| c.read(cx).workspace.clone()));
-        }
-        let in_use: Vec<PathBuf> = in_use.into_iter().map(|p| p.canonicalize().unwrap_or(p)).collect();
-        cx.background_executor().spawn(async move { sweep_branch_worktrees(&in_use) }).detach();
-    }
-
     pub(super) fn close_pane(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         if self.shown_ids().len() < 2 {
             return;
@@ -387,7 +364,6 @@ impl Shell {
         };
         if !busy && self.views.iter().filter(|v| v.path == path).count() > 1 {
             self.views.retain(|v| v.id != id);
-            self.sweep_worktrees(cx);
         }
         if self.focused == id {
             let next = self.shown_ids()[0];

@@ -1,19 +1,13 @@
-//! The workbench side panel: source control (stage, commit, push) and a
-//! file tree with an editor.
-//!
-//! Git runs as the `git` command in the background; the panel polls it
-//! while it's open so the lists follow the agent's edits.
+//! The workbench side panel: a file tree with an editor, and the diffs
+//! of what each agent turn changed.
 
-mod branches;
 mod code_edit;
-mod commit_message;
 mod diff;
 mod doc_view;
 mod find;
 pub(crate) mod fs;
 pub(crate) mod git;
 mod panel;
-mod publish;
 mod tabs;
 pub(crate) use tabs::NavigationTab;
 mod tree;
@@ -28,7 +22,7 @@ use std::{
     collections::{BTreeMap, HashMap, HashSet},
     io::Read,
     path::{Path, PathBuf},
-    sync::{Arc, mpsc},
+    sync::Arc,
     time::{Duration, Instant, SystemTime},
 };
 
@@ -69,7 +63,6 @@ impl gpui::Render for DraggedTreeItem {
 
 pub(crate) const ADD_FG: u32 = 0x2d6a3e;
 pub(crate) const DEL_FG: u32 = 0x9b2c2c;
-const MOD_FG: u32 = 0x895503;
 /// Files bigger than this open as a note instead of in the editor.
 const EDIT_MAX_BYTES: usize = 2_000_000;
 /// Images can be larger than source files while still being reasonable to preview.
@@ -125,12 +118,6 @@ impl EditorSettings {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Tab {
-    Changes,
-    Files,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Change {
     pub path: String,
@@ -139,16 +126,6 @@ pub struct Change {
     pub staged: bool,
     pub added: usize,
     pub removed: usize,
-}
-
-impl Change {
-    fn key(&self) -> String {
-        key(self.staged, &self.path)
-    }
-}
-
-fn key(staged: bool, path: &str) -> String {
-    format!("{}:{path}", if staged { 's' } else { 'u' })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -187,38 +164,10 @@ pub(crate) enum MediaKind {
     Video,
 }
 
-/// Both sides of an image's diff, drawn in place of git's "Binary file".
-pub(crate) struct DiffImages {
-    /// The change these belong to (`Change::key`).
-    key: String,
-    old: Option<DiffImage>,
-    new: Option<DiffImage>,
-}
-
-/// One side of an image diff.
-pub(crate) struct DiffImage {
-    image: Arc<gpui::Image>,
-    bytes: usize,
-    /// Its width and height in pixels, when the format says so cheaply.
-    size: Option<(f32, f32)>,
-}
-
 enum MediaPreview {
     Image { image: std::sync::Arc<gpui::Image>, bytes: usize },
     External { kind: MediaKind },
     Font { family: String },
-}
-
-#[derive(Default)]
-struct Status {
-    repo: bool,
-    branch: String,
-    upstream: bool,
-    has_remote: bool,
-    has_commits: bool,
-    ahead: usize,
-    behind: usize,
-    changes: Vec<Change>,
 }
 
 #[derive(Clone)]
@@ -227,64 +176,6 @@ struct Node {
     path: String,
     dir: bool,
     children: Vec<Node>,
-}
-
-#[derive(Clone)]
-enum ChangeRow {
-    Section(bool, usize),
-    Directory(bool, Node, usize),
-    File(usize, usize),
-}
-
-fn change_rows(status: &Status, collapsed: &HashSet<String>) -> Vec<ChangeRow> {
-    let mut rows = Vec::new();
-    for staged in [true, false] {
-        let indices: HashMap<&str, usize> = status.changes.iter().enumerate()
-            .filter(|(_, c)| c.staged == staged).map(|(i, c)| (c.path.as_str(), i)).collect();
-        if indices.is_empty() { continue; }
-        rows.push(ChangeRow::Section(staged, indices.len()));
-        if collapsed.contains(&key(staged, "")) { continue; }
-        let paths: Vec<&str> = indices.keys().copied().collect();
-        let tree = compact(build_tree(&paths));
-        let mut flattened = Vec::new();
-        flatten(&tree, 0, &|n| !collapsed.contains(&key(staged, &n.path)), &mut flattened);
-        for (node, depth) in flattened {
-            if node.dir {
-                rows.push(ChangeRow::Directory(staged, Node { name: node.name.clone(), path: node.path.clone(), dir: true, children: Vec::new() }, depth));
-            } else if let Some(&index) = indices.get(node.path.as_str()) {
-                rows.push(ChangeRow::File(index, depth));
-            }
-        }
-    }
-    rows
-}
-
-fn visible_change_rows(rows: &[ChangeRow], collapsed: &HashSet<String>) -> Vec<ChangeRow> {
-    let mut visible = Vec::new();
-    let mut section_closed = false;
-    let mut hidden_depth: Option<usize> = None;
-    for row in rows {
-        match row {
-            ChangeRow::Section(staged, _) => {
-                section_closed = collapsed.contains(&key(*staged, ""));
-                hidden_depth = None;
-                visible.push(row.clone());
-            }
-            ChangeRow::Directory(staged, node, depth) => {
-                if section_closed { continue; }
-                if hidden_depth.is_some_and(|d| *depth > d) { continue; }
-                hidden_depth = collapsed.contains(&key(*staged, &node.path)).then_some(*depth);
-                visible.push(row.clone());
-            }
-            ChangeRow::File(_, depth) => {
-                if !section_closed && !hidden_depth.is_some_and(|d| *depth > d) {
-                    hidden_depth = None;
-                    visible.push(row.clone());
-                }
-            }
-        }
-    }
-    visible
 }
 
 struct FileMenu {
@@ -310,8 +201,6 @@ pub enum FileNameEdit {
     NewFile(String),
     NewFolder(String),
     Rename(String),
-    /// A branch made from the current one, then switched to.
-    NewBranch,
 }
 
 impl FileNameEdit {
@@ -320,7 +209,6 @@ impl FileNameEdit {
             Self::NewFile(_) => "New file",
             Self::NewFolder(_) => "New folder",
             Self::Rename(_) => "Rename",
-            Self::NewBranch => "New branch",
         }
     }
 }
@@ -377,17 +265,9 @@ pub enum CodeCmd {
 /// What the main pane shows instead of the conversation.
 pub enum Doc {
     Tool(crate::docks::Tool),
-    Diff { change: Change, lines: Vec<DiffLine> },
     File,
     /// What one agent turn changed, from its checkpoints.
     TurnDiff(TurnDiff),
-}
-
-/// A branch in the branch menu.
-pub struct BranchItem {
-    pub name: String,
-    /// The folder it's checked out in, when that isn't this pane's.
-    pub elsewhere: Option<PathBuf>,
 }
 
 /// The files one turn changed, and which of them is showing.
@@ -400,15 +280,7 @@ pub struct TurnDiff {
 
 #[derive(Default)]
 pub struct Workbench {
-    /// The branch menu beside the folder name, with the branches it lists.
-    pub branch_menu: Option<Vec<BranchItem>>,
-    /// The branch menu hangs from the Changes tab's branch button, not the
-    /// one by the prompt.
-    pub branch_menu_in_panel: bool,
-    /// Whether this folder is a linked worktree rather than the project's
-    /// own checkout; None until the first look.
-    pub linked_worktree: Option<bool>,
-    /// A diff or file open in the main pane, over the conversation.
+    /// A file or turn diff open in the main pane, over the conversation.
     pub doc: Option<Doc>,
     agent_tab_closed: bool,
     pub(crate) view_switcher_open: bool,
@@ -419,33 +291,8 @@ pub struct Workbench {
     pub editing_find: bool,
     pub editing_replace: bool,
     find_case: bool,
-    publish_open: bool,
-    pub repo_name: Editor,
-    pub editing_repo: bool,
-    public: bool,
     diff_scroll: gpui::UniformListScrollHandle,
-    /// The open diff's images, once read, when it's an image.
-    diff_images: Option<DiffImages>,
-    changes_scroll: gpui::UniformListScrollHandle,
-    change_rows: Arc<Vec<ChangeRow>>,
-    all_change_rows: Vec<ChangeRow>,
-    change_count: usize,
     pub open: bool,
-    pub tab: Option<Tab>,
-    repo: Option<bool>,
-    status: Status,
-    expanded: HashSet<String>,
-    diffs: HashMap<String, Vec<DiffLine>>,
-    collapsed: HashSet<String>,
-    pub message: Editor,
-    pub editing_message: bool,
-    /// The agent is writing the commit message.
-    pub writing_message: bool,
-    confirm: Option<String>,
-    commit_menu: bool,
-    busy: bool,
-    polling: bool,
-    last_poll: Option<Instant>,
     notice: Option<(String, Instant)>,
     tree: Option<Vec<Node>>,
     file_rows: Arc<Vec<(Node, usize)>>,
@@ -529,31 +376,19 @@ impl Workbench {
         self.file.viewing.as_ref().map(|v| v.path.as_str())
     }
 
-    fn tab(&self) -> Tab {
-        self.tab.unwrap_or(Tab::Changes)
-    }
-
-    pub fn change_count(&self) -> usize {
-        self.change_count
-    }
-
     /// Stop typing into any of the workbench's fields.
     pub fn blur(&mut self) {
-        self.editing_message = false;
         self.editing_code = false;
         self.editing_find = false;
         self.editing_replace = false;
-        self.editing_repo = false;
     }
 
-    /// The find, replace or repository-name field, when one has the keyboard.
+    /// The find or replace field, when one has the keyboard.
     pub fn field(&mut self) -> Option<&mut Editor> {
         if self.editing_find {
             Some(&mut self.find)
         } else if self.editing_replace {
             Some(&mut self.replace)
-        } else if self.editing_repo {
-            Some(&mut self.repo_name)
         } else {
             None
         }
@@ -564,8 +399,6 @@ impl Workbench {
             Some(&self.find)
         } else if self.editing_replace {
             Some(&self.replace)
-        } else if self.editing_repo {
-            Some(&self.repo_name)
         } else {
             None
         }

@@ -23,10 +23,6 @@ pub enum Pending {
     SetMode,
     Delete,
     Authenticate,
-    /// A side task's session (see `side_task`), its prompt, and deleting it.
-    SideNew,
-    SidePrompt,
-    SideDelete,
 }
 
 pub struct ToolCall {

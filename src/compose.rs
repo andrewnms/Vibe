@@ -304,7 +304,7 @@ pub enum Kind {
     Command,
     /// A skill on disk (a folder with SKILL.md); gx sends its instructions.
     Skill,
-    /// Something gx does itself, like opening Changes.
+    /// Something gx does itself, like opening Files.
     Action,
     File,
     Folder,
@@ -358,7 +358,6 @@ pub fn app_actions() -> Vec<Command> {
     [
         ("new", "Start a new conversation"),
         ("history", "Show past conversations"),
-        ("changes", "Open the Changes panel"),
         ("files", "Open the Files panel"),
         ("terminal", "Open the terminal"),
         ("export", "Save this conversation as Markdown"),

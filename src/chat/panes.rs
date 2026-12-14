@@ -75,12 +75,7 @@ impl Gx {
     pub(crate) fn workspace_pane_shown(&self, kind: &PaneKind, cx: &App) -> bool {
         self.existing_workspace_pane(kind, cx).is_some_and(|(id, pane)| {
             let visible = self.chat_tree.contains(id) || self.floating_chats.iter().any(|f| f.id == id && !f.minimized);
-            let tab = match kind {
-                PaneKind::Files => Some(workbench::Tab::Files),
-                PaneKind::Changes => Some(workbench::Tab::Changes),
-                _ => None,
-            };
-            visible && tab.is_none_or(|tab| { let pane = pane.read(cx); pane.bench.open && pane.bench.tab == Some(tab) })
+            visible && (*kind != PaneKind::Files || pane.read(cx).bench.open)
         })
     }
 
@@ -108,9 +103,8 @@ impl Gx {
             if visible && self.chat_focus == id {
                 match kind {
                     // The editor keeps its files; only its side list toggles.
-                    PaneKind::Files | PaneKind::Changes => {
-                        let tab = if kind == PaneKind::Files { workbench::Tab::Files } else { workbench::Tab::Changes };
-                        pane.update(cx, |pane, cx| { pane.toggle_workbench(tab, cx); cx.notify(); });
+                    PaneKind::Files => {
+                        pane.update(cx, |pane, cx| { pane.toggle_workbench(cx); cx.notify(); });
                     }
                     // Only hide the terminal: its shells keep running, and the
                     // next toggle brings back the same session and scrollback.
@@ -212,12 +206,10 @@ impl Gx {
     fn initialize_workspace_pane(&mut self, kind: PaneKind, saved: Option<session::SavedTools>, cx: &mut Context<Self>) {
             if kind.is_editor() {
                 self.pane_kind = PaneKind::Editor;
-                self.open_workbench(workbench::Tab::Files, cx);
+                self.open_workbench(cx);
                 if let Some(tools) = saved.as_ref() {
-                    if tools.workbench.as_deref() == Some("changes") { self.open_workbench(workbench::Tab::Changes, cx); }
                     for file in &tools.open_files { self.view_file(file, cx); }
                     if let Some(file) = &tools.file { self.view_file(file, cx); }
-                    if let Some(diff) = &tools.diff { self.open_diff(diff, cx); }
                 }
                 self.select_editor_content(&kind, cx);
                 return;
@@ -225,7 +217,7 @@ impl Gx {
             self.pane_kind = kind.clone();
             match &kind {
                 PaneKind::Agent => {}
-                PaneKind::Editor | PaneKind::File(_) | PaneKind::Diff(_) | PaneKind::Files | PaneKind::Changes => unreachable!(),
+                PaneKind::Editor | PaneKind::File(_) | PaneKind::Files => unreachable!(),
                 PaneKind::Terminal => {
                     if let Some(tools) = saved.as_ref().filter(|tools| !tools.terminal_ids.is_empty()) {
                         self.reopen_terminals(&tools.terminal_ids, tools.terminal_front, &tools.terminal_layouts);
@@ -242,10 +234,8 @@ impl Gx {
 
     fn select_editor_content(&mut self, kind: &PaneKind, cx: &mut Context<Self>) {
         match kind {
-            PaneKind::Files => self.open_workbench(workbench::Tab::Files, cx),
-            PaneKind::Changes => self.open_workbench(workbench::Tab::Changes, cx),
-            PaneKind::File(path) => { self.open_workbench(workbench::Tab::Files, cx); self.view_file(path, cx); }
-            PaneKind::Diff(change) => { self.open_workbench(workbench::Tab::Changes, cx); self.open_diff(change, cx); }
+            PaneKind::Files => self.open_workbench(cx),
+            PaneKind::File(path) => { self.open_workbench(cx); self.view_file(path, cx); }
             _ => {}
         }
         cx.notify();
@@ -253,12 +243,11 @@ impl Gx {
 
     pub(crate) fn merge_restored_editor(&mut self, saved: &session::SavedChat, cx: &mut Context<Self>) {
         if let Some(tools) = &saved.pane_tools {
-            if let Some(tab) = &tools.workbench {
-                self.open_workbench(if tab == "changes" { workbench::Tab::Changes } else { workbench::Tab::Files }, cx);
+            if tools.workbench.is_some() {
+                self.open_workbench(cx);
             }
             for file in &tools.open_files { self.view_file(file, cx); }
             if let Some(file) = &tools.file { self.view_file(file, cx); }
-            if let Some(diff) = &tools.diff { self.open_diff(diff, cx); }
         }
         if let Some(kind) = &saved.pane_kind { self.select_editor_content(kind, cx); }
     }
@@ -269,8 +258,6 @@ impl Gx {
             PaneKind::Editor => return ("Editor".into(), "Workspace".into()),
             PaneKind::File(path) => return (path.rsplit('/').next().unwrap_or(path).to_string(), "File".into()),
             PaneKind::Files => return ("Files".into(), "Workspace".into()),
-            PaneKind::Changes => return ("Changes".into(), "Workspace".into()),
-            PaneKind::Diff(change) => return (change.path.rsplit('/').next().unwrap_or(&change.path).to_string(), "Diff".into()),
             PaneKind::Terminal => return ("Terminal".into(), "Shell".into()),
             PaneKind::Reels => return ("Reels".into(), "Instagram · TikTok".into()),
             PaneKind::Agent => {}
@@ -425,7 +412,6 @@ impl Gx {
                     this.chat_focus = id;
                     cx.notify();
                 }
-                shell::ShellEvent::LeftFolder => cx.emit(shell::ShellEvent::LeftFolder),
                 shell::ShellEvent::ToggleSwitcher => cx.emit(shell::ShellEvent::ToggleSwitcher),
                 shell::ShellEvent::ToggleSwitcherAt(bounds) => cx.emit(shell::ShellEvent::ToggleSwitcherAt(*bounds)),
                 shell::ShellEvent::ToggleInbox => cx.emit(shell::ShellEvent::ToggleInbox),
