@@ -11,4 +11,5 @@ __pycache__/
 .DS_Store
 
 # Build output
+/dist
 packaging/__pycache__/

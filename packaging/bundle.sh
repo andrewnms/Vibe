@@ -1,29 +1,18 @@
 #!/bin/zsh
-# Build kkode.app and install it to ~/Applications.
+# Build dist/kkode.app. It doesn't install anything: copy it to Applications yourself.
 # usage: packaging/bundle.sh
 set -euo pipefail
 cd "${0:A:h}/.."
 
 cargo build --release --config 'profile.release.lto="fat"'
 
-APP=target/kkode.app
+APP=dist/kkode.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/kkode "$APP/Contents/MacOS/kkode"
 xcrun strip -x "$APP/Contents/MacOS/kkode"
 
-# The checked-in 1024px image is the shared kkode icon for every package.
-ICONSET=target/kkode.iconset
-rm -rf "$ICONSET" && mkdir -p "$ICONSET"
-for s in 16 32 128 256 512; do
-  sips -z $s $s packaging/icon-1024.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) packaging/icon-1024.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-done
-ICON="$APP/Contents/Resources/kkode.icns"
-if ! iconutil -c icns "$ICONSET" -o "$ICON"; then
-  # Keep packaging if iconutil rejects the iconset on this machine.
-  sips -s format icns -z 1024 1024 "$ICONSET/icon_512x512@2x.png" --out "$ICON" >/dev/null
-fi
+cp packaging/AppIcon.icns "$APP/Contents/Resources/kkode.icns"
 
 VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -46,12 +35,5 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep --sign - "$APP" >/dev/null 2>&1
-
-DEST="$HOME/Applications"
-mkdir -p "$DEST"
-rm -rf "$DEST/kkode.app"
-cp -R "$APP" "$DEST/kkode.app"
-# Refresh Launch Services so the new icon shows up.
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST/kkode.app" >/dev/null 2>&1 || true
-echo "installed $DEST/kkode.app"
+codesign --force --deep --sign - "$APP"
+echo "built $APP"

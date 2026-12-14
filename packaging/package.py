@@ -79,13 +79,7 @@ def macos(binary, output, version, arch, legal, *, strip_symbols):
         copy(path, resources / path.name)
     # Give each release a fresh resource path so macOS can refresh a cached icon.
     icon = resources / f"kkode-{version}.icns"
-    with tempfile.TemporaryDirectory(suffix=".iconset", dir=output) as temp:
-        iconset = Path(temp)
-        for size in [16, 32, 128, 256, 512]:
-            for scale in [1, 2]:
-                suffix = "@2x" if scale == 2 else ""
-                run("sips", "-z", size * scale, size * scale, ROOT / "packaging/icon-1024.png", "--out", iconset / f"icon_{size}x{size}{suffix}.png")
-        run("iconutil", "-c", "icns", iconset, "-o", icon)
+    copy(ROOT / "packaging/AppIcon.icns", icon)
     info = {
         "CFBundleName": "kkode", "CFBundleDisplayName": "kkode",
         "CFBundleIdentifier": APP_ID, "CFBundleExecutable": "kkode",
