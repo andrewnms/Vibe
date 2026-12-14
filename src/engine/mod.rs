@@ -13,18 +13,19 @@
 
 pub mod format;
 pub mod model;
+mod steer;
 mod updates;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::{
     access::Access,
     acp::{Acp, Agent, AuthMethod},
     compose,
 };
-use model::{ConfigSelect, ModeOption, ModelOption, Pending, Status, Turn};
+use model::{ConfigSelect, Draft, ModeOption, ModelOption, Pending, Status, Turn};
 
 /// Something the view should show or do, raised while handling the agent.
 #[derive(Debug, PartialEq, Eq)]
@@ -73,6 +74,10 @@ pub struct Conversation {
     pub can_load_sessions: bool,
     pub can_delete_sessions: bool,
     pub can_read_images: bool,
+    /// The agent takes messages into a running turn (`_session/steering`).
+    pub can_steer: bool,
+    /// Messages sent while a turn runs, waiting to go (see `steer`).
+    pub queued: VecDeque<Draft>,
 
     events: Vec<Event>,
 }
@@ -105,6 +110,8 @@ impl Conversation {
             can_load_sessions: false,
             can_delete_sessions: false,
             can_read_images: false,
+            can_steer: false,
+            queued: VecDeque::new(),
             events: Vec::new(),
         }
     }
@@ -130,6 +137,14 @@ impl Conversation {
     /// Whether the last turn is still going.
     pub fn running(&self) -> bool {
         self.turns.last().is_some_and(|t| t.running)
+    }
+
+    /// Ask the agent to stop the running turn.
+    pub fn cancel(&mut self) {
+        let running = self.running();
+        if let (Some(acp), Some(session), true) = (self.acp.as_mut(), self.session_id.clone(), running) {
+            acp.notify("session/cancel", json!({"sessionId": session}));
+        }
     }
 }
 

@@ -94,6 +94,13 @@ impl Kkode {
                         out.push_str("\n\n");
                     }
                     Item::Media(media) => out.push_str(&format!("{}\n\n", media.to_markdown())),
+                    Item::Steer { prompt, attachments } => {
+                        out.push_str(&format!("## You\n\n{prompt}\n\n"));
+                        for a in attachments {
+                            out.push_str(&format!("*Attached: {}*\n\n", a.name()));
+                        }
+                        out.push_str(&format!("## {}\n\n", self.conv.agent.label()));
+                    }
                     Item::Tool(tc) => {
                         out.push_str(&format!("- *{}*\n", tc.title));
                         // What it made or sent is part of the reply.

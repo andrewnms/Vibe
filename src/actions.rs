@@ -5,7 +5,7 @@ use gpui::actions;
 actions!(
     kkode,
     [
-        Submit, Newline, Escape, NewConversation, OpenFolder, NewBlankWorkspace,
+        Submit, SendLater, Newline, Escape, NewConversation, OpenFolder, NewBlankWorkspace,
         Backspace, BackspaceWord, BackspaceLine, Delete, DeleteWord, DeleteLine,
         Left, Right, SelectLeft, SelectRight, WordLeft, WordRight, SelectWordLeft, SelectWordRight,
         LineStart, LineEnd, SelectLineStart, SelectLineEnd, DocStart, DocEnd, SelectDocStart, SelectDocEnd,

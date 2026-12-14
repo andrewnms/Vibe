@@ -16,6 +16,8 @@ pub enum Pending {
     List { cursors: HashSet<String> },
     Load,
     Prompt,
+    /// A message sent into the running turn (`_session/steering`).
+    Steer(Draft),
     /// The model and effort from before, for when the agent says no.
     SetModel { model: Option<String>, effort: Option<String> },
     /// Putting a reopened conversation back on what it was using.
@@ -23,6 +25,21 @@ pub enum Pending {
     SetMode,
     Delete,
     Authenticate,
+}
+
+/// A message on its way to the agent.
+pub struct Draft {
+    pub session: String,
+    /// What its turn shows, and what it brings along.
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+    /// Its `session/prompt` content blocks.
+    pub blocks: Vec<Value>,
+    /// Sent while a turn runs: the agent should see it now, not once that
+    /// turn ends.
+    pub now: bool,
+    /// The turn it shows in, once sent into one.
+    pub shown_in: Option<usize>,
 }
 
 pub struct ToolCall {
@@ -68,6 +85,9 @@ pub enum Item {
     /// `auto`: answered by the conversation's access level, not by you.
     Ask { request_id: Value, title: String, options: Vec<AskOption>, chosen: Option<String>, auto: bool },
     Notice(String),
+    /// A message you sent while the turn ran. The agent took it in at its
+    /// next step, so what follows answers it too.
+    Steer { prompt: String, attachments: Vec<Attachment> },
     Plan(Vec<PlanEntry>),
 }
 

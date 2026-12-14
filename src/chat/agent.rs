@@ -460,6 +460,7 @@ fn bounded_handoff(turns: &[Turn], agent: &str, title: &str) -> String {
                 Item::Tool(tool) => out.push_str(&format!("[Tool: {} — {}]\n", tool.title, tool.status)),
                 Item::Plan(entries) => for e in entries { out.push_str(&format!("- {}: {}\n", e.status, e.content)); },
                 Item::Notice(note) => out.push_str(&format!("[Notice: {note}]\n")),
+                Item::Steer { prompt, .. } => out.push_str(&format!("\n## User\n\n{prompt}\n\n## {agent}\n\n")),
                 _ => {}
             }
         }

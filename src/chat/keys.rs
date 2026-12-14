@@ -23,13 +23,18 @@ impl Kkode {
                 }))
             };
         }
-        let root = edit!(root, Newline, |this| {
-            if this.bench.editing_find {
-                this.find_step(false)
+        let root = edit!(root, Newline, |this| this.newline());
+        // ⌥↩ while a turn runs: send once it ends. Otherwise a new line.
+        let root = root.on_action(cx.listener(|this, _: &SendLater, _, cx| {
+            if this.conv.running() && this.palette.is_none() && !this.side_input() {
+                this.submit(false, cx);
+                this.touch_caret();
             } else {
-                this.ed().insert("\n")
+                this.newline();
+                this.edited();
             }
-        });
+            cx.notify();
+        }));
         let root = edit!(root, Backspace, |this| {
             let chip = if this.palette.is_none() && !this.side_input() { this.chip_before_caret() } else { None };
             if let Some(r) = chip {
@@ -138,7 +143,7 @@ impl Kkode {
                 this.completion = None;
             }
             if !this.accept_completion(None, cx) {
-                this.submit(cx);
+                this.submit(true, cx);
                 this.touch_caret();
             }
             cx.notify();

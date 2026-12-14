@@ -324,6 +324,7 @@ impl Kkode {
         let placeholder = match (&self.conv.status, self.quote.is_some(), self.conv.turns.is_empty()) {
             (Status::Starting, _, _) => self.starting_label(),
             (Status::Failed(_) | Status::NeedsAuth(_) | Status::NeedsFolder, _, _) => String::new(),
+            _ if self.conv.running() => format!("Tell {} now · {} after this turn", self.conv.agent.label(), keymap::pretty("alt-enter")),
             (_, true, _) => "Ask about the quoted text".into(),
             (_, _, true) => format!("What should {} do?", self.conv.agent.label()),
             _ => "Ask a follow-up".into(),

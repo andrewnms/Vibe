@@ -189,7 +189,13 @@ impl Kkode {
     fn release_prompt(&mut self) {
         if let Some((params, _, _)) = self.checkpoints.held.take() {
             self.conv.request("session/prompt", params, Pending::Prompt);
+            self.steer_queued();
         }
+    }
+
+    /// The last prompt still waits for its checkpoint: the agent hasn't got it.
+    pub(crate) fn prompt_held(&self) -> bool {
+        self.checkpoints.held.is_some()
     }
 
     /// A stop pressed while the prompt still waits for its checkpoint: it

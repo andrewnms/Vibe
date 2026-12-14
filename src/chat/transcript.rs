@@ -137,6 +137,14 @@ impl Kkode {
                 }
                 Item::Notice(_) => {}
                 Item::Plan(entries) => col = col.child(render_plan(entries)),
+                Item::Steer { prompt, attachments } => {
+                    // Set like the turn's own prompt: it's yours too.
+                    let text = div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).line_height(relative(1.4)).text_color(rgb(INK));
+                    col = col.child(row(text.child(prompt.clone()), None));
+                    if !attachments.is_empty() {
+                        col = col.child(row(render_chips(attachments, None, cx), None));
+                    }
+                }
             }
             i += 1;
         }
@@ -173,7 +181,8 @@ impl Kkode {
         if !turn.running && (!turn.items.is_empty() || turn.stopped.is_some()) {
             col = col.child(self.render_turn_actions(t, cx));
         }
-        if t + 1 == self.conv.turns.len() && !turn.running {
+        // The prompt box stays below a running turn too: what you send goes into it.
+        if t + 1 == self.conv.turns.len() {
             col = if canvas_height > 0. {
                 col.child(self.render_empty(prompt_width, canvas_height, fit_height, cx))
             } else {

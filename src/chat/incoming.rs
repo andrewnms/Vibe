@@ -229,6 +229,7 @@ impl Kkode {
                     self.conv.can_read_images =
                         result["agentCapabilities"]["promptCapabilities"]["image"].as_bool().unwrap_or(false);
                     self.conv.can_delete_sessions = result["agentCapabilities"]["sessionCapabilities"].get("delete").is_some();
+                    self.conv.can_steer = result["_meta"]["steering"]["supported"].as_bool().unwrap_or(false);
                     let mcp = &result["agentCapabilities"]["mcpCapabilities"];
                     self.mcp_http = mcp["http"].as_bool().unwrap_or(false);
                     self.mcp_sse = mcp["sse"].as_bool().unwrap_or(false);
@@ -269,7 +270,7 @@ impl Kkode {
                         unsafe { std::env::remove_var("KKODE_PROMPT") };
                         // After KKODE_ATTACH's token, which is part of the text.
                         self.editor.insert(&p);
-                        self.submit(cx);
+                        self.submit(true, cx);
                     }
                     match std::env::var("KKODE_SHOW").as_deref() {
                         Ok("models") => self.model_menu = true,
@@ -379,6 +380,12 @@ impl Kkode {
                 }
                 self.checkpoint_turn_end();
                 self.save_transcript();
+                self.send_queued(cx);
+            }
+            Pending::Steer(draft) => {
+                self.conv.steer_answered(draft, result, error);
+                self.take_engine_events();
+                self.send_queued(cx);
             }
             Pending::Delete => {
                 if let Some(e) = error {
@@ -450,6 +457,10 @@ impl Kkode {
     pub(crate) fn handle_update(&mut self, u: &Value) {
         self.conv.apply_update(u, &self.titles);
         self.take_engine_events();
+        // A steer that beat its turn to the agent goes once the turn is under way.
+        if self.conv.queued.front().is_some_and(|d| d.now) {
+            self.steer_queued();
+        }
     }
 
     pub(crate) fn handle_request(&mut self, method: &str, id: Value, params: &Value) {

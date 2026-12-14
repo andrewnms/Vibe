@@ -490,6 +490,14 @@ impl Kkode {
         }
     }
 
+    pub(crate) fn newline(&mut self) {
+        if self.bench.editing_find {
+            self.find_step(false)
+        } else {
+            self.ed().insert("\n")
+        }
+    }
+
     pub(crate) fn escape(&mut self) {
         if self.link_menu.take().is_some() {
             return;

@@ -3,12 +3,15 @@
 use super::*;
 
 impl Kkode {
-    pub(crate) fn submit(&mut self, cx: &mut Context<Self>) {
+    /// Send the prompt box. While a turn runs it goes now when `now` (into
+    /// the turn, or by stopping it when the agent can't take it mid-turn),
+    /// otherwise once the turn ends.
+    pub(crate) fn submit(&mut self, now: bool, cx: &mut Context<Self>) {
         let text = self.editor.text.trim().to_string();
         if text.is_empty() && self.attachments.is_empty() {
             return;
         }
-        if self.busy() {
+        if self.conv.replaying {
             self.show_flash(self.wait_message());
             return;
         }
@@ -36,7 +39,42 @@ impl Kkode {
             self.history.drain(..keep);
             save_state("history", &serde_json::to_string(&self.history).unwrap_or_default());
         }
-        self.send(text, prompt, attachments, cx);
+        let Some(draft) = self.draft(text, prompt, attachments, now) else { return };
+        if !self.conv.running() {
+            return self.send_draft(draft, cx);
+        }
+        let agent = self.conv.agent.label().to_string();
+        self.conv.queue(draft);
+        self.active = self.conv.turns.len() - 1;
+        self.follow = true;
+        if !now {
+            self.show_flash(format!("Sends when {agent} finishes"));
+        } else if self.conv.can_steer {
+            self.steer_queued();
+        } else {
+            // The agent can't take a message mid-turn: stop the turn, and the
+            // message goes the moment it has stopped (`send_queued`).
+            self.show_flash(format!("Stopping {agent} to send this"));
+            self.cancel();
+            self.send_queued(cx);
+        }
+    }
+
+    /// Send the next waiting message once no turn runs.
+    pub(crate) fn send_queued(&mut self, cx: &mut Context<Self>) {
+        if self.conv.queued.is_empty() || self.busy() || !matches!(self.conv.status, Status::Ready) {
+            return;
+        }
+        if let Some(draft) = self.conv.next_queued() {
+            self.send_draft(draft, cx);
+        }
+    }
+
+    /// Steer waiting messages into the running turn, once the agent has it.
+    pub(crate) fn steer_queued(&mut self) {
+        if !self.prompt_held() {
+            self.conv.steer_queued();
+        }
     }
 
     /// Send the prompt again as a new turn. ACP sessions can't be rewound,
@@ -82,7 +120,15 @@ impl Kkode {
     }
 
     pub(crate) fn send(&mut self, text: String, prompt: String, attachments: Vec<Attachment>, cx: &mut Context<Self>) {
-        let Some(session) = self.conv.session_id.clone() else { return };
+        if let Some(draft) = self.draft(text, prompt, attachments, false) {
+            self.send_draft(draft, cx);
+        }
+    }
+
+    /// A message ready to go: `text` and `attachments` as its turn shows
+    /// them, `prompt` as the agent reads it.
+    fn draft(&mut self, text: String, prompt: String, attachments: Vec<Attachment>, now: bool) -> Option<Draft> {
+        let session = self.conv.session_id.clone()?;
         let mut blocks = Vec::new();
         if let Some(note) = self.take_checkpoint_note() {
             blocks.push(json!({"type": "text", "text": note}));
@@ -94,15 +140,18 @@ impl Kkode {
         for a in attachments.iter().cloned().chain(mentioned.into_iter().map(|path| Attachment::File { path })) {
             blocks.push(a.content_block(&self.workspace));
         }
-        let mut turn = Turn::new(text, true);
-        turn.attachments = attachments;
-        self.conv.turns.push(turn);
+        Some(Draft { session, text, attachments, blocks, now, shown_in: None })
+    }
+
+    /// Start a turn with `draft`.
+    fn send_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+        let params = self.conv.start_turn(draft);
         self.publish_history(cx);
         self.active = self.conv.turns.len() - 1;
         self.selection.clear();
         self.follow = true;
         self.remember_choice();
-        self.send_prompt(json!({"sessionId": session, "prompt": blocks}));
+        self.send_prompt(params);
     }
 
     /// Pick up where a stopped reply left off.
@@ -117,12 +166,8 @@ impl Kkode {
     }
 
     pub(crate) fn cancel(&mut self) {
-        if self.drop_held_prompt() {
-            return;
-        }
-        let running = self.conv.running();
-        if let (Some(acp), Some(session), true) = (self.conv.acp.as_mut(), self.conv.session_id.clone(), running) {
-            acp.notify("session/cancel", json!({"sessionId": session}));
+        if !self.drop_held_prompt() {
+            self.conv.cancel();
         }
     }
 

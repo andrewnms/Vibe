@@ -121,3 +121,181 @@ fn sent_files_come_back_with_the_history() {
     failed.apply_update(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "failed"}), &none);
     assert!(sent(&failed).is_empty());
 }
+
+// ---------- a message sent while a turn runs ----------
+
+use super::{model::{Draft, Pending}, steer::STEER};
+use crate::acp::Incoming;
+
+/// A conversation in the middle of a turn, wired to `cat`, which hands back
+/// every message kkode writes to the agent.
+fn mid_turn(can_steer: bool) -> Conversation {
+    let mut c = conversation();
+    c.acp = Some(Acp::spawn(std::path::Path::new("cat"), &[], &[], std::path::Path::new(".")).unwrap());
+    c.can_steer = can_steer;
+    c.turns.push(Turn::new("fix the bug".into(), true));
+    c
+}
+
+fn draft(text: &str, now: bool) -> Draft {
+    Draft { session: "s".into(), text: text.into(), attachments: Vec::new(), blocks: vec![json!({"type": "text", "text": text})], now, shown_in: None }
+}
+
+/// The next `n` messages kkode sent the agent.
+fn wire(c: &Conversation, n: usize) -> Vec<Value> {
+    let mut out = Vec::new();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while out.len() < n && std::time::Instant::now() < until {
+        out.extend(c.acp.as_ref().unwrap().drain().into_iter().filter_map(|m| if let Incoming::Message(v) = m { Some(v) } else { None }));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    out
+}
+
+/// Take the steer `kkode` is waiting on, as the agent's answer would.
+fn steer_pending(c: &mut Conversation) -> Draft {
+    let id = *c.pending.iter().find(|(_, p)| matches!(p, Pending::Steer(_))).expect("a steer waiting on the agent").0;
+    let Some(Pending::Steer(draft)) = c.pending.remove(&id) else { unreachable!() };
+    draft
+}
+
+fn steers(c: &Conversation) -> Vec<&str> {
+    c.turns.iter().flat_map(|t| &t.items).filter_map(|i| if let Item::Steer { prompt, .. } = i { Some(prompt.as_str()) } else { None }).collect()
+}
+
+#[test]
+fn a_message_mid_turn_goes_into_the_running_turn() {
+    let mut c = mid_turn(true);
+    c.queue(draft("also check the tests", true));
+    c.steer_queued();
+
+    let sent = wire(&c, 1);
+    assert_eq!(sent.len(), 1, "one request, and no session/cancel");
+    assert_eq!(sent[0]["method"], STEER);
+    assert_eq!(sent[0]["params"]["sessionId"], "s");
+    assert_eq!(sent[0]["params"]["prompt"], json!([{"type": "text", "text": "also check the tests"}]));
+    assert_eq!(sent[0]["params"]["_meta"]["steering"]["idleBehavior"], "promptRequired");
+    // It shows at once, in the turn that is still running.
+    assert_eq!(c.turns.len(), 1);
+    assert!(c.running());
+    assert_eq!(steers(&c), ["also check the tests"]);
+    assert!(c.queued.is_empty());
+
+    let taken = steer_pending(&mut c);
+    c.steer_answered(taken, &json!({"outcome": "injected"}), None);
+    assert_eq!(steers(&c), ["also check the tests"]);
+    assert!(c.queued.is_empty() && c.running() && c.turns.len() == 1, "the turn's one session/prompt answer ends it");
+}
+
+#[test]
+fn a_steer_that_misses_the_turn_goes_as_the_next_prompt() {
+    let mut c = mid_turn(true);
+    c.queue(draft("and the docs", true));
+    c.steer_queued();
+    let taken = steer_pending(&mut c);
+    // The turn ended before the agent got the steer.
+    c.turns[0].running = false;
+    c.steer_answered(taken, &json!({"outcome": "promptRequired", "reason": "noRunningTurn"}), None);
+
+    let next = c.next_queued().expect("it waits to go");
+    assert!(steers(&c).is_empty(), "it isn't left in the turn it missed");
+    let params = c.start_turn(next);
+    assert_eq!(params, json!({"sessionId": "s", "prompt": [{"type": "text", "text": "and the docs"}]}));
+    assert_eq!(c.turns.len(), 2);
+    assert_eq!(c.turns[1].prompt, "and the docs");
+    assert!(c.running());
+}
+
+#[test]
+fn a_steer_before_the_agent_has_the_turn_is_tried_again() {
+    let mut c = mid_turn(true);
+    c.queue(draft("one more thing", true));
+    c.steer_queued();
+    wire(&c, 1);
+    let taken = steer_pending(&mut c);
+    c.steer_answered(taken, &json!({"outcome": "promptRequired", "reason": "noRunningTurn"}), None);
+    assert!(c.queued.front().is_some_and(|d| d.now));
+    assert_eq!(steers(&c), ["one more thing"], "it stays where you sent it");
+
+    c.steer_queued();
+    assert_eq!(wire(&c, 1)[0]["method"], STEER);
+    assert_eq!(steers(&c), ["one more thing"], "shown once");
+
+    // Still waiting when that turn ends and the next starts: it moves along.
+    let taken = steer_pending(&mut c);
+    c.turns[0].running = false;
+    c.turns.push(Turn::new("next".into(), true));
+    c.steer_answered(taken, &json!({"outcome": "promptRequired", "reason": "noRunningTurn"}), None);
+    c.steer_queued();
+    assert!(!c.turns[0].items.iter().any(|i| matches!(i, Item::Steer { .. })));
+    assert!(matches!(&c.turns[1].items[..], [Item::Steer { prompt, .. }] if prompt == "one more thing"));
+}
+
+#[test]
+fn a_refused_steer_waits_for_the_turn_to_end() {
+    let mut c = mid_turn(true);
+    c.queue(draft("stop", true));
+    c.steer_queued();
+    let taken = steer_pending(&mut c);
+    c.steer_answered(taken, &Value::Null, Some("Session not found".into()));
+    assert!(steers(&c).is_empty());
+    assert!(matches!(c.take_events()[..], [Event::Flash(_)]));
+    assert!(c.queued.front().is_some_and(|d| !d.now), "not steered again");
+    c.steer_queued();
+    assert!(c.pending.is_empty());
+}
+
+#[test]
+fn without_steering_the_turn_is_stopped_and_the_message_goes_next() {
+    let mut c = mid_turn(false);
+    c.queue(draft("do this instead", true));
+    c.steer_queued();
+    assert!(c.pending.is_empty() && steers(&c).is_empty(), "nothing goes into the turn");
+    c.cancel();
+    let sent = wire(&c, 1);
+    assert_eq!(sent[0]["method"], "session/cancel");
+    assert_eq!(sent[0]["params"]["sessionId"], "s");
+    c.turns[0].running = false;
+    let next = c.next_queued().unwrap();
+    let params = c.start_turn(next);
+    assert_eq!(params["prompt"][0]["text"], "do this instead");
+}
+
+#[test]
+fn messages_for_now_go_before_ones_for_later() {
+    let mut c = conversation();
+    c.queue(draft("later 1", false));
+    c.queue(draft("now 1", true));
+    c.queue(draft("later 2", false));
+    c.queue(draft("now 2", true));
+    let order: Vec<_> = std::iter::from_fn(|| c.next_queued()).map(|d| d.text).collect();
+    assert_eq!(order, ["now 1", "now 2", "later 1", "later 2"]);
+}
+
+#[test]
+fn queued_messages_stay_with_their_conversation() {
+    let mut c = mid_turn(true);
+    c.queue(draft("for the old chat", true));
+    c.session_id = Some("other".into());
+    c.steer_queued();
+    assert!(c.pending.is_empty());
+    assert!(c.next_queued().is_none());
+}
+
+#[test]
+fn a_reply_goes_on_above_a_message_sent_into_it() {
+    let mut c = conversation();
+    let none = HashMap::new();
+    let chunk = |id: Option<&str>, text: &str| json!({"sessionUpdate": "agent_message_chunk", "messageId": id, "content": {"type": "text", "text": text}});
+    c.apply_update(&chunk(Some("m1"), "Reading "), &none);
+    c.turns[0].items.push(Item::Steer { prompt: "skip the docs".into(), attachments: Vec::new() });
+    c.apply_update(&chunk(Some("m1"), "the file."), &none);
+    c.apply_update(&chunk(Some("m2"), "Skipping them."), &none);
+    c.apply_update(&chunk(None, " Done."), &none);
+    let items: Vec<String> = c.turns[0].items.iter().map(|i| match i {
+        Item::Text { text, .. } => text.clone(),
+        Item::Steer { prompt, .. } => format!("you: {prompt}"),
+        _ => String::new(),
+    }).collect();
+    assert_eq!(items, ["Reading the file.", "you: skip the docs", "Skipping them. Done."]);
+}

@@ -146,12 +146,20 @@ impl Conversation {
             // instead of a new block at every switch.
             "agent_message_chunk" => {
                 let turn = self.current_turn();
-                let target = turn.items.iter_mut().rev().take_while(|i| matches!(i, Item::Text { .. } | Item::Thought { .. })).find_map(|i| match i {
+                // A message you sent mid-turn doesn't cut the reply it came in
+                // during: that reply goes on above it (known by its id).
+                let mut past_steer = false;
+                let target = turn.items.iter_mut().rev().take_while(|i| matches!(i, Item::Text { .. } | Item::Thought { .. } | Item::Steer { .. })).find_map(|i| match i {
                     Item::Text { id, text, shown } => Some((id, text, shown)),
+                    Item::Steer { .. } => {
+                        past_steer = true;
+                        None
+                    }
                     _ => None,
                 });
+                let continues = |id: &Option<String>| if past_steer { msg_id.is_some() && *id == msg_id } else { *id == msg_id || msg_id.is_none() };
                 match target {
-                    Some((id, t, shown)) if *id == msg_id || msg_id.is_none() => {
+                    Some((id, t, shown)) if continues(id) => {
                         t.push_str(text);
                         if replaying {
                             *shown = t.len();
