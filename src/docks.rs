@@ -1,4 +1,4 @@
-//! Where the workspace's tools sit: Changes & Files, the terminal and Reels
+//! Where the workspace's tools sit: Files, the terminal and Reels
 //! each live in the left, right or bottom dock, or in a main tab.
 //!
 //! The terminal starts at the bottom, Reels on the right. A dock
@@ -21,7 +21,7 @@ use crate::{
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Tool {
-    /// Changes and Files.
+    /// Files.
     Workbench,
     Terminal,
     Reels,

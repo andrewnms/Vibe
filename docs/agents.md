@@ -66,7 +66,7 @@ After an Undo or Redo, your next prompt starts with a short note telling the age
 - The copies live in a separate git repository under `~/.gx/checkpoints/`. Your project's own `.git` (branches, staging area, stashes) is never touched, and folders that aren't git repositories work too.
 - Files your `.gitignore` excludes are never copied or undone. Neither are `node_modules`, `target`, `.venv`, `venv`, `__pycache__` and `.next`.
 - A prompt waits up to 3 seconds for its first copy. In a very large folder the first copy can take longer, and then the prompt goes anyway.
-- Checkpoints are off for remote (SSH) folders, and for your home folder or any folder that contains `~/.gx`. Set `GX_CHECKPOINTS=0` to turn them off everywhere.
+- Checkpoints are off for your home folder or any folder that contains `~/.gx`. Set `GX_CHECKPOINTS=0` to turn them off everywhere.
 - Reopened conversations keep their checkpoints.
 
 ## How much the agent may do without asking
@@ -79,7 +79,7 @@ For other agents, a second picker beside the mode picker sets how many of those 
 - **Auto-accept edits**: reading, searching and changing files go ahead. Running commands, fetching from the web and anything else still ask.
 - **Full access**: everything goes ahead, commands included. Use it in folders you can restore, for example with checkpoints' Undo.
 
-The setting belongs to the conversation and is kept when you reopen it. **Use … for new conversations here** at the bottom of the menu makes it the project's default; task worktrees share their project's default. Requests gx answers show in the conversation as *Allowed (auto-edit)*. gx picks the agent's "allow once" option, so the agent never keeps a standing yes after you change the setting.
+The setting belongs to the conversation and is kept when you reopen it. **Use … for new conversations here** at the bottom of the menu makes it the project's default; a git worktree shares its project's default. Requests gx answers show in the conversation as *Allowed (auto-edit)*. gx picks the agent's "allow once" option, so the agent never keeps a standing yes after you change the setting.
 
 This works through ACP's permission requests, so it behaves the same with every agent. gx's own questions, such as controlling other apps with computer use, always ask. Settings are saved in `~/.gx/access.json`.
 
@@ -124,7 +124,3 @@ gx reads these from the agent when it starts, so features appear only where the 
 - Reasoning effort (a `thought_level` option, such as Claude's `effort` or Codex's `reasoning_effort`), shown under **Reasoning** in the model menu.
 
 The history sidebar lists conversations from the selected agent. On a local project, use **All folders** to see that agent's history across folders, or **This folder** for the current project. Opening a conversation uses the folder where it was started.
-
-## Control Vibe from an external agent
-
-The [automation guide](automation.md) covers the CLI, local socket protocol, and MCP setup for controlling the running IDE.

@@ -30,8 +30,7 @@ installs, so they never check for updates. Copies of 0.1.0 predate the updater
 and must be reinstalled once. So must copies of 0.2.1, which look for updates in this
 private repository and can't find them.
 
-The repository is named in `src/updates.rs`, `.github/workflows/desktop.yml` and
-`site/api/invite.ts`. Existing installations keep their original update URL. To
+The repository is named in `src/updates.rs` and `.github/workflows/desktop.yml`. Existing installations keep their original update URL. To
 migrate them, the one-time v0.2.5 workflow publishes the same Velopack channels to the old
 release repository after publishing them here. It requires the existing
 `RELEASES_TOKEN` secret. Retain that transition release until users have updated. Then future releases can be published here. Deleting or
@@ -99,83 +98,6 @@ storing them.
 
 The `.pkg` installer is skipped: it needs a separate **Developer ID Installer**
 certificate. Set `GX_MACOS_SIGN_INSTALL_IDENTITY` to build it.
-
-## Invites
-
-The website's `/invite` page works only with a personal signed link.
-`site/api/invite.ts` checks the link, sets a 30-day cookie, and checks that cookie
-before sending an installer. It relies on the installer names in its `FILES` list,
-so update that list if they change.
-
-**This protects the website, not the files.** Anyone who visits the app repository can
-still download gx from GitHub. A link also works for anyone it's forwarded to.
-
-Set up once, from `site/`. This saves a new secret to `.env`, which Git ignores,
-then copies it to Cloudflare without showing it:
-
-```sh
-grep -q '^INVITE_SECRET=' .env || printf '\nINVITE_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
-grep '^INVITE_SECRET=' .env | cut -d= -f2 | npx wrangler secret put INVITE_SECRET
-```
-
-Keep that secret: changing it cancels every link and session. After updating
-`waitlist.csv`, make the links with your website's address:
-
-```sh
-python3 scripts/make_invites.py --site https://YOUR-DOMAIN
-```
-
-This writes `invites.csv`, which Git ignores. Links last 60 days unless you pass
-`--days`.
-
-To email them, edit `scripts/invite_email.txt`, then:
-
-```sh
-python3 scripts/send_invites.py                                # preview only
-python3 scripts/send_invites.py --only you@example.com --send  # yourself first
-python3 scripts/send_invites.py --limit 10 --send              # the next 10 people
-```
-
-`invite_email.txt` makes both the HTML and plain-text versions. Use `# ` for the
-headline (its `**bold**` part is orange), `## ` for headings, `- ` for numbered lists,
-`**bold**`, and `---` before the footer, with a blank line between blocks. `{link}` goes
-on its own and becomes the download card. The colours in `send_invites.py` copy the
-landing page's dark theme, so change both together. The logo loads from the live
-website's `/icon.png`, so keep that file. Update the app sizes for each release. Don't edit the email while an invite is unconfirmed, and send yourself a test
-after every change.
-
-**Invites are sent from `hello@govvi.fun`**, an AgentMail inbox on our own domain
-(`INBOX` in `send_invites.py`). `agentmail.to` shares its reputation with other
-senders, and a test invite from it went to spam. Keep the inbox's display name and
-the email's sign-off consistent, and keep AgentMail's DNS records for `govvi.fun`.
-All email to `@govvi.fun` addresses goes to AgentMail.
-
-Sign-ups still go to the old `agentmail.to` inbox, which the website and
-`export_waitlist.py` use, so keep it. Check `hello@govvi.fun` for replies and
-unsubscribes.
-
-Test on yourself first. `--again` with `--only` sends to someone already marked sent.
-In Gmail, **Show original** should say PASS for SPF, DKIM and DMARC. Start with 10-20
-emails a day, to the people most likely to open and reply, and increase slowly.
-
-Before sending, the script checks that the live page is locked and accepts every
-link in the batch, then asks you to type a confirmation. To send to yourself, join
-the waitlist on the website before you export it and make the links.
-
-- **Keep `invites-sent.csv`.** It's how the script knows who not to email again.
-  Git ignores it, so back it up.
-- If AgentMail doesn't confirm an email, run the script again within 20 hours without
-  changing the email or `invites.csv`. After that, it holds that person: check
-  AgentMail's sent messages, then add a row for them to the log with the status
-  `sent` or `failed` (which sends again).
-- When someone replies to unsubscribe, add them to `invites-skip.csv`, whose first
-  line is `email`. The script also skips anyone AgentMail rejects, such as people on
-  its block list.
-- Check for bounces and complaints between batches. Pause above 2% bounces or 0.1%
-  spam complaints. AgentMail's free plan allows 100 emails a day.
-
-To block someone, run `npx wrangler secret put INVITE_BLOCKED` and enter their
-`id` from `invites.csv`. Each time, enter every blocked id, separated by commas.
 
 ## App size
 

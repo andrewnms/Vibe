@@ -1,7 +1,7 @@
 # Desktop platforms
 
 gx uses Rust, GPUI, Alacritty's terminal engine, and the operating system's own
-web view (through wry) on macOS, Linux, and Windows. Native builds and runtime checks are required on each OS;
+web view (through wry, for the Reels panel) on macOS, Linux, and Windows. Native builds and runtime checks are required on each OS;
 passing the Mac suite alone does not certify the other platforms.
 
 ## Build targets
@@ -29,7 +29,8 @@ On Ubuntu 24.04:
 ```sh
 sudo apt-get install clang cmake pkg-config libfontconfig1-dev libx11-xcb-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
-  libasound2-dev libglib2.0-dev libssl-dev libzstd-dev fonts-dejavu-core
+  libasound2-dev libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libssl-dev \
+  libzstd-dev fonts-dejavu-core
 cargo build --locked
 cargo test --locked -- --test-threads=1
 ```
@@ -53,32 +54,14 @@ or its Windows Job Object, including adapter descendants.
 
 Saved data stays under `~/.gx` on Unix and the native user's profile `.gx`
 folder on Windows. Existing Unix data remains in place. History, MCP settings,
-agents, browser data, worktrees and keybindings use the same location. Files
+agents and keybindings use the same location. Files
 export to the OS's Downloads folder by default. Attachments use standard file
 URLs, including Windows drive letters and UNC paths.
 
 macOS shortcuts use Command; Windows/Linux shortcuts use Ctrl. Terminal copy
 and paste use Ctrl+Shift+C/V on Windows/Linux, leaving Ctrl+C/D/R for the shell.
-Run uses F5 and the terminal toggle uses Ctrl+backtick. The keyboard shortcuts
+The terminal toggle uses Ctrl+backtick. The keyboard shortcuts
 window shows the bindings for the current platform and any saved overrides.
-
-## Browser
-
-The browser panel is the system web view: WKWebView on macOS, WebView2 on
-Windows (part of Windows 10 and 11; older installs need the Evergreen runtime)
-and WebKitGTK 4.1 on Linux (`libwebkit2gtk-4.1-0`, plus `libwebkit2gtk-4.1-dev`
-and `libgtk-3-dev` to build). gx downloads and bundles no browser. The OS draws
-the page itself, so an idle page costs nothing and a hidden panel is throttled.
-
-The page is a native view placed over the panel, so it steps aside while gx's
-palette, settings, sidebar or menus are open. On Linux it needs X11 (or
-XWayland); a pure Wayland session shows an error in the panel.
-
-Agent input differs by platform. On macOS clicks and key presses are real
-AppKit events (`isTrusted` in the page), page dialogs are native sheets, and
-`browser_screenshot` works. On Windows and Linux clicks and typing fall back to
-script events, `browser_press` and `browser_screenshot` report that they're
-unavailable, and those paths still need native QA.
 
 ## Packaging
 
@@ -111,6 +94,6 @@ notarization, and Windows publisher signing are not configured by this change.
 
 The desktop workflow uploads packages as CI artifacts; it does not publish
 releases. Before a release, test first launch, file pickers, text input/IME,
-clipboard, terminal resize/interrupts, agent login and cancellation, browser
-typing/sign-in, notifications, Trash, and installation/uninstallation on each
+clipboard, terminal resize/interrupts, agent login and cancellation,
+notifications, Trash, and installation/uninstallation on each
 native OS. Linux needs both X11 and Wayland coverage.

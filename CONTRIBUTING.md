@@ -22,8 +22,7 @@ cargo run
 ```
 
 See [docs/platforms.md](docs/platforms.md) for the toolchains and system libraries each
-OS needs. The phone app has its own instructions in [docs/mobile.md](docs/mobile.md), and
-the website lives in `site/` (`npm install && npm run dev`).
+OS needs.
 
 ## Making a change
 

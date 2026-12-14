@@ -1,7 +1,7 @@
 # Security policy
 
-Vibe runs coding agents, terminals and a browser on your machine, and it can pair with
-your phone. We take security reports seriously.
+Vibe runs coding agents and terminals on your machine. We take security reports
+seriously.
 
 ## Reporting a vulnerability
 
@@ -26,7 +26,6 @@ please stay current.
 
 These are especially in scope:
 
-- Vibe Host and phone pairing (`~/.gx/host`, the bearer listener, tailnet access)
-- the automation socket, CLI and MCP servers
+- Vibe Host (`~/.gx/host`)
+- the built-in MCP servers
 - the update mechanism
-- cookie import and the built-in browser

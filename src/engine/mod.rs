@@ -6,8 +6,6 @@
 //! and the transcript it streams back. It takes no `gpui::Context` and
 //! knows nothing about panes, menus or focus: the desktop view (`chat::Gx`)
 //! drives it, reads its state to draw, and handles the `Event`s it raises.
-//! That split is what lets another front end (a phone or web client
-//! talking to a gx server) follow a conversation later.
 //!
 //! Not yet separate: turns still carry decoded images (`media::Media`,
 //! `compose::Attachment`) and the view's fold state, and the responses to

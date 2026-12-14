@@ -1,7 +1,7 @@
 //! The window's workspaces, saved so they reopen as they were.
 //!
 //! Everything lives in ~/.gx/workspaces.json: each workspace's folder, its conversation and the split-off chats beside it, which tools
-//! were open (Changes or Files with the file being viewed, the terminal's
+//! were open (Files with the file being viewed, the terminal's
 //! tabs and the shells behind them), how the window's
 //! panes were split, which pane
 //! had the keyboard and the order you last used them in.

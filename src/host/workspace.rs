@@ -1,5 +1,5 @@
-//! Same-user workspace calls. The bearer API has its own project-scoped
-//! methods and cannot invoke these absolute-path operations.
+//! Same-user workspace calls: commands, file reads and writes, and file
+//! tree changes, run in Vibe Host.
 use std::{
     io::{self, BufReader, Read, Write},
     os::unix::net::UnixStream,

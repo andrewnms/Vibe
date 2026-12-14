@@ -1,5 +1,5 @@
 //! Vibe Host: a private background process that owns the desktop's agent
-//! processes, terminal shells and file and version-control work, so they
+//! processes, terminal shells and file work, so they
 //! outlive a window and keep running across a restart. The desktop starts
 //! it on its first workspace operation and talks to it over same-user Unix
 //! sockets under `~/.gx/host`.

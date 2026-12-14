@@ -31,7 +31,6 @@ pub(crate) const RELOAD_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" v
 pub(crate) const REELS_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 8.5v7l6-3.5z"/></svg>"#;
 pub(crate) const PIN_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6"/><path d="M10 4v5.5L7 13.5h10L14 9.5V4"/><path d="M12 13.5V20"/></svg>"#;
 pub(crate) const PINNED_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6"/><path d="M10 4v5.5L7 13.5h10L14 9.5V4z" fill="black"/><path d="M12 13.5V20"/></svg>"#;
-pub(crate) const SYNC_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10a7.5 7.5 0 0 1 13.4-3.2L19.5 9"/><path d="M19.5 4.5V9H15"/><path d="M19.5 14a7.5 7.5 0 0 1-13.4 3.2L4.5 15"/><path d="M4.5 19.5V15H9"/></svg>"#;
 
 pub(crate) const INBOX_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5l2.2-7.2A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.3l2.2 7.2"/><path d="M4 13.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5h-4.5l-1 2h-5l-1-2z"/></svg>"#;
 
@@ -176,7 +175,6 @@ impl AssetSource for Assets {
             "icons/reels.svg" => Some(Cow::Borrowed(REELS_SVG.as_bytes())),
             "icons/pin.svg" => Some(Cow::Borrowed(PIN_SVG.as_bytes())),
             "icons/pinned.svg" => Some(Cow::Borrowed(PINNED_SVG.as_bytes())),
-            "icons/sync.svg" => Some(Cow::Borrowed(SYNC_SVG.as_bytes())),
             p if p.starts_with("usage-ring/") => {
                 let percent = p.strip_prefix("usage-ring/").and_then(|s| s.strip_suffix(".svg"))
                     .and_then(|s| s.parse::<u8>().ok()).filter(|p| *p <= 100);
