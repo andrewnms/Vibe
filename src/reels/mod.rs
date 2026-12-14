@@ -172,11 +172,6 @@ impl Reels {
         self.visible = false;
     }
 
-    /// Where the page is, while it's on screen.
-    pub fn page_bounds(&self) -> Option<Bounds<Pixels>> {
-        self.placed.filter(|_| self.visible && self.web.is_some())
-    }
-
     /// Give the keyboard back to gx.
     pub fn release_focus(&mut self) {
         self.focused = false;

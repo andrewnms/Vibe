@@ -19,8 +19,8 @@ ships. We'll credit you in the release notes unless you'd rather we didn't.
 
 ## Supported versions
 
-Only the latest release receives security fixes. Installed copies update themselves, so
-please stay current.
+Only the latest release receives security fixes. Installed copies don't update themselves,
+so please stay current.
 
 ## Scope
 
@@ -28,4 +28,3 @@ These are especially in scope:
 
 - Vibe Host (`~/.gx/host`)
 - the built-in MCP servers
-- the update mechanism

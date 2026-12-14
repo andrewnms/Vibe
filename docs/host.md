@@ -2,7 +2,7 @@
 
 On macOS and Linux, the desktop auto-starts a private Vibe Host on its first workspace operation. The daemon uses same-user Unix sockets under `~/.gx/host` and opens no network listener.
 
-On its first connection, each desktop process asks the running host for its build. A host from a different build (after an update or a rebuild) is asked to exit, and this build starts a fresh one. Any agent turns still running in the old host stop.
+On its first connection, each desktop process asks the running host for its build. A host from a different build (after a reinstall or a rebuild) is asked to exit, and this build starts a fresh one. Any agent turns still running in the old host stop.
 
 The host owns ACP child processes, PTYs, and normal editor file and Git operations. The desktop renders conversation and terminal events, owns its window and editor buffers, and answers requests that need its clipboard or native tools.
 

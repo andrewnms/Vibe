@@ -71,21 +71,16 @@ With Python 3.9 or newer, run this on the destination OS:
 python3 packaging/package.py
 ```
 
-On Windows use `python`. Self-updating packages are built with the Velopack CLI
-(`dotnet tool install -g vpk --version 1.3.39-g8d2844f`, needs the .NET SDK);
-keep its version in step with the `velopack` crate. `--no-updater` skips it and
-builds plain archives only. Outputs go to `target/packages` with SHA-256
-checksums, and the update feed and installers go to `target/packages/velopack`:
+On Windows use `python`. Outputs go to `target/packages` with SHA-256 checksums:
 
-- macOS: drag-to-Applications DMG holding the self-updating app, plus
-  Velopack's `.pkg`, portable ZIP and update packages. Signed ad hoc unless the
-  `GX_MACOS_*` signing variables are set (see RELEASING.md).
-- Linux: self-updating `.AppImage`, plus an archive with the executable, desktop
-  entry and icon; Debian/Ubuntu also get a `.deb` when `dpkg-deb` and
-  `dpkg-shlibdeps` are installed (`dpkg-dev`). The archive and `.deb` do not
-  update themselves.
-- Windows: Velopack `Setup.exe` (per user, `%LocalAppData%\gx`, Start menu
-  shortcut) and a self-updating portable ZIP.
+- macOS: the app in a drag-to-Applications DMG and a `.tar.gz`. Signed ad hoc
+  unless the `GX_MACOS_*` signing variables are set (see RELEASING.md).
+- Linux: an archive with the executable, desktop entry and icon; Debian/Ubuntu
+  also get a `.deb` when `dpkg-deb` and `dpkg-shlibdeps` are installed
+  (`dpkg-dev`).
+- Windows: a ZIP with the executable.
+
+The app does not update itself.
 
 The packaging command does not install or launch gx. `--skip-build` packages an
 existing binary; `--profile debug` is available for local packaging checks.

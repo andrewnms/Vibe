@@ -13,16 +13,12 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-import time
 import zipfile
 
 from notices import write_notices
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_ID = "dev.gx.app"
-# Velopack identifies the install by this id (e.g. %LocalAppData%\gx on Windows).
-PACK_ID = "gx"
-
 
 
 def run(*args):
@@ -51,95 +47,16 @@ def legal_files(output):
     return [archive, ROOT / "LICENSE"]
 
 
-def velopack(system, arch, version, pack_dir, main_exe, output, icon=None, extra=()):
-    """Run `vpk pack`, producing the installer and the update feed for one channel.
-
-    Each OS/architecture pair gets its own channel (e.g. osx-arm64), so all of them
-    can share one GitHub release and every install only sees its own builds.
-    """
-    vpk = shutil.which("vpk")
-    if not vpk:
-        raise SystemExit("vpk was not found; install it with `dotnet tool install -g vpk`, or package with --no-updater")
-    os_name = {"Darwin": "osx", "Linux": "linux", "Windows": "win"}[system]
-    channel = f"{os_name}-{arch}"
-    releases = output / "velopack"
-    releases.mkdir(parents=True, exist_ok=True)
-    command = [
-        vpk, "pack",
-        "--packId", PACK_ID, "--packVersion", version, "--packTitle", "Vibe",
-        "--packAuthors", "gx",
-        "--packDir", pack_dir, "--mainExe", main_exe,
-        "--channel", channel, "--runtime", channel,
-        "--outputDir", releases,
-    ]
-    if icon:
-        command += ["--icon", icon]
-    notes = os.environ.get("GX_RELEASE_NOTES")
-    if notes:
-        command += ["--releaseNotes", notes]
-    previous = os.environ.get("GX_PREVIOUS_RELEASES_REPO")
-    if previous:
-        # The latest published release lets vpk build a small delta update from it.
-        download = [vpk, "download", "github", "--repoUrl", previous, "--channel", channel, "--outputDir", releases]
-        if os.environ.get("GITHUB_TOKEN"):
-            download += ["--token", os.environ["GITHUB_TOKEN"]]
-        if subprocess.run([str(arg) for arg in download], cwd=ROOT).returncode != 0:
-            print(f"No earlier {channel} release was downloaded; packing a full update only")
-    started = time.time() - 1
-    run(*command, *extra)
-    # Earlier releases may sit here too (vpk uses them to build delta packages).
-    created = sorted(path for path in releases.iterdir()
-                     if path.is_file() and channel in path.name and path.stat().st_mtime >= started)
-    if not created:
-        raise SystemExit(f"vpk pack produced no files for channel {channel} in {releases}")
-    return channel, created
-
-
-def environment_flags(pairs):
-    """Optional signing flags, filled from the environment only when set."""
-    flags = []
-    for variable, flag in pairs:
-        value = os.environ.get(variable)
-        if value:
-            flags += [flag, value]
-    return flags
-
-
 def mac_architectures(path):
     return subprocess.check_output(["lipo", "-archs", str(path)], text=True).split()
-
-
-def thin_updater(vpk, arch):
-    """Keep only this Mac's half of vpk's universal UpdateMac (about 5 MB less).
-
-    `vpk pack` copies UpdateMac from its own vendor folder into Vibe.app and signs it
-    there, so it has to be thinned in that folder first. There's no option for it.
-    """
-    store = Path(vpk).resolve().parent / ".store/vpk"
-    found = sorted(store.glob("*/vpk/*/vendor/UpdateMac"))
-    if not found:
-        raise SystemExit(f"UpdateMac was not found under {store}; has vpk moved it?")
-    want = {"arm64": "arm64", "x64": "x86_64"}[arch]
-    for updater in found:
-        architectures = mac_architectures(updater)
-        if architectures == [want]:
-            continue
-        if want not in architectures:
-            # Thinned earlier for the other kind of Mac.
-            raise SystemExit(f"{updater} has no {want} code; reinstall vpk")
-        thin = updater.with_name("UpdateMac.thin")
-        run("lipo", updater, "-thin", want, "-output", thin)
-        shutil.copymode(updater, thin)
-        thin.replace(updater)
 
 
 def report_size(app, arch):
     """Print what's in the finished app, and check its programs are for one kind of Mac."""
     want = {"arm64": "arm64", "x64": "x86_64"}[arch]
-    for name in ["gx", "UpdateMac"]:
-        program = app / "Contents/MacOS" / name
-        if program.exists() and mac_architectures(program) != [want]:
-            raise SystemExit(f"{name} should only contain {want}, not {mac_architectures(program)}")
+    program = app / "Contents/MacOS/gx"
+    if mac_architectures(program) != [want]:
+        raise SystemExit(f"{program.name} should only contain {want}, not {mac_architectures(program)}")
     files = [path for path in app.rglob("*") if path.is_file() and not path.is_symlink()]
     files.sort(key=lambda path: path.stat().st_size, reverse=True)
     print(f"Vibe.app is {sum(path.stat().st_size for path in files) / 1e6:.1f} MB installed:")
@@ -147,7 +64,7 @@ def report_size(app, arch):
         print(f"  {path.stat().st_size / 1e6:5.1f} MB  {path.relative_to(app)}")
 
 
-def macos(binary, output, version, arch, legal, *, strip_symbols, with_updater=True):
+def macos(binary, output, version, arch, legal, *, strip_symbols):
     app = output / "Vibe.app"
     if app.exists():
         shutil.rmtree(app)
@@ -179,51 +96,23 @@ def macos(binary, output, version, arch, legal, *, strip_symbols, with_updater=T
     }
     with (contents / "Info.plist").open("wb") as file:
         plistlib.dump(info, file)
-    run("codesign", "--force", "--sign", "-", app)
+    # Developer ID signing (for notarized releases) when an identity is set; ad hoc otherwise.
+    identity = os.environ.get("GX_MACOS_SIGN_APP_IDENTITY")
+    sign = ["codesign", "--force", "--sign", identity or "-"]
+    if identity:
+        sign += ["--options", "runtime", "--timestamp"]
+        if os.environ.get("GX_MACOS_KEYCHAIN"):
+            sign += ["--keychain", os.environ["GX_MACOS_KEYCHAIN"]]
+    run(*sign, app)
     run("codesign", "--verify", "--deep", "--strict", app)
-    packages = []
-    if with_updater:
-        vpk = shutil.which("vpk")
-        if vpk:
-            thin_updater(vpk, arch)
-        # vpk adds its updater to the bundle and signs it (and notarizes, when configured).
-        signing = environment_flags([
-            ("GX_MACOS_SIGN_APP_IDENTITY", "--signAppIdentity"),
-            ("GX_MACOS_SIGN_INSTALL_IDENTITY", "--signInstallIdentity"),
-            ("GX_MACOS_NOTARY_PROFILE", "--notaryProfile"),
-            ("GX_MACOS_KEYCHAIN", "--keychain"),
-        ])
-        if not os.environ.get("GX_MACOS_SIGN_INSTALL_IDENTITY"):
-            # The DMG is the macOS download; the .pkg needs a Developer ID Installer certificate.
-            signing.append("--noInst")
-        channel, created = velopack("Darwin", arch, version, app, "gx", output, icon, signing)
-        packages += created
-        portable = next((path for path in created if path.name.endswith("Portable.zip")), None)
-        if portable is None:
-            raise SystemExit(f"vpk pack produced no portable zip for {channel}")
-        # The DMG carries the same self-updating app as the portable zip.
-        shutil.rmtree(app)
-        run("ditto", "-x", "-k", portable, output)
-        if not app.is_dir():
-            raise SystemExit(f"{portable.name} did not contain Vibe.app")
-        if not os.environ.get("GX_MACOS_SIGN_APP_IDENTITY"):
-            # Unsigned vpk adds UpdateMac after our ad-hoc seal, breaking it; seal again.
-            # (Its Portable.zip and update package keep the broken seal: real
-            # releases must be signed with a Developer ID identity.)
-            run("codesign", "--force", "--deep", "--sign", "-", app)
-        run("codesign", "--verify", "--deep", "--strict", app)
-    else:
-        archive = output / f"gx-{version}-macos-{arch}.tar.gz"
-        with tarfile.open(archive, "w:gz") as file:
-            file.add(app, arcname="Vibe.app")
-        packages.append(archive)
+    archive = output / f"gx-{version}-macos-{arch}.tar.gz"
+    with tarfile.open(archive, "w:gz") as file:
+        file.add(app, arcname="Vibe.app")
     report_size(app, arch)
     dmg = output / f"gx-{version}-macos-{arch}.dmg"
     build_dmg(app, dmg, icon, version)
-    if with_updater:
-        notarize_dmg(app, dmg)
-    packages.append(dmg)
-    return packages
+    notarize_dmg(app, dmg)
+    return [archive, dmg]
 
 
 def build_dmg(app, dmg, icon, version):
@@ -287,18 +176,8 @@ def notarize_dmg(app, dmg):
     run("spctl", "--assess", "--type", "execute", "--verbose", app)
 
 
-def linux(binary, output, version, arch, legal, *, with_updater=True):
+def linux(binary, output, version, arch, legal):
     packages = []
-    if with_updater:
-        # The AppImage is the self-updating Linux build; the .deb and tarball are not.
-        with tempfile.TemporaryDirectory(dir=output) as temp:
-            stage = Path(temp)
-            copy(binary, stage / "gx")
-            for path in legal:
-                copy(path, stage / path.name)
-            _, created = velopack("Linux", arch, version, stage, "gx", output,
-                                  ROOT / "packaging/icon-1024.png", ["--categories", "Development"])
-            packages += created
     with tempfile.TemporaryDirectory(dir=output) as temp:
         stage = Path(temp)
         copy(binary, stage / "usr/bin/gx")
@@ -342,39 +221,21 @@ def linux(binary, output, version, arch, legal, *, with_updater=True):
         return packages
 
 
-def windows(binary, output, version, arch, legal, *, with_updater=True):
-    if not with_updater:
-        archive = output / f"gx-{version}-windows-{arch}.zip"
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as file:
-            file.write(binary, "gx/gx.exe")
-            for path in legal:
-                file.write(path, f"gx/{path.name}")
-        return [archive]
-    # Velopack's Setup.exe installs per user into %LocalAppData%\gx with Start menu
-    # and desktop shortcuts; its Portable.zip updates itself in place.
-    signing = environment_flags([
-        ("GX_WINDOWS_AZURE_SIGN_FILE", "--azureTrustedSignFile"),
-        ("GX_WINDOWS_SIGN_PARAMS", "--signParams"),
-    ])
-    with tempfile.TemporaryDirectory(dir=output) as temp:
-        stage = Path(temp)
-        copy(binary, stage / "gx.exe")
+def windows(binary, output, version, arch, legal):
+    archive = output / f"gx-{version}-windows-{arch}.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as file:
+        file.write(binary, "gx/gx.exe")
         for path in legal:
-            copy(path, stage / path.name)
-        _, created = velopack("Windows", arch, version, stage, "gx.exe", output,
-                              ROOT / "packaging/gx.ico",
-                              ["--aumid", APP_ID, "--shortcuts", "StartMenuRoot", *signing])
-    return created
+            file.write(path, f"gx/{path.name}")
+    return [archive]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true", help="package the existing native executable")
     parser.add_argument("--profile", choices=["release", "debug"], default="release")
-    parser.add_argument("--no-updater", action="store_true", help="skip Velopack (vpk) and build plain archives only")
     args = parser.parse_args()
     system = platform.system()
-    with_updater = not args.no_updater
     if not args.skip_build:
         command = ["cargo", "build", "--locked"]
         if args.profile == "release":
@@ -398,7 +259,7 @@ def main():
     if not build:
         raise SystemExit(f"Unsupported operating system: {system}")
     options = {"strip_symbols": args.profile == "release"} if system == "Darwin" else {}
-    packages = build(binary, output, package["version"], arch, legal_files(output), with_updater=with_updater, **options)
+    packages = build(binary, output, package["version"], arch, legal_files(output), **options)
     checksums = output / f"SHA256SUMS-{system.lower()}-{arch}.txt"
     checksums.write_text("".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in packages), encoding="utf-8")
     print("\n".join(str(path) for path in [*packages, checksums]))

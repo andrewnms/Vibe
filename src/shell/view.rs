@@ -217,32 +217,6 @@ impl Render for Shell {
                     ),
             );
         }
-        if !covered && crate::updates::showing(cx) {
-            // The panes place their pages as they paint, so look again after
-            // that, and move the notice if a page opened, moved or closed.
-            let shell = cx.entity();
-            root = root
-                .child(
-                    gpui::canvas(
-                        |_, _, _| {},
-                        move |_, _, window, cx| {
-                            let pages = shell.read(cx).page_rects(window, cx);
-                            if pages != shell.read(cx).pages {
-                                let shell = shell.clone();
-                                window.on_next_frame(move |_, cx| {
-                                    shell.update(cx, |this, cx| {
-                                        this.pages = pages;
-                                        cx.notify();
-                                    })
-                                });
-                            }
-                        },
-                    )
-                    .absolute()
-                    .size_0(),
-                )
-                .children(crate::updates::render_notice((area.w, area.h), &self.pages, cx));
-        }
         // The switcher and cards are window-wide overlays. Deferred draws
         // (the history sidebar, the inbox, pane drag handles) paint after the
         // normal tree, so these too must be deferred to stay above them.

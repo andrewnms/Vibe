@@ -23,7 +23,6 @@ pub(crate) const WORKSPACES_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/sv
 pub(crate) const CLOSE_SVG: &str =r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>"#;
 pub(crate) const GRIP_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h.01"/><path d="M15 6h.01"/><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M9 18h.01"/><path d="M15 18h.01"/></svg>"#;
 
-pub(crate) const UPDATE_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 10.8L12 15.2l4.5-4.4"/><path d="M5 19.5h14"/></svg>"#;
 pub(crate) const BACK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>"#;
 pub(crate) const RELOAD_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>"#;
 
@@ -166,7 +165,6 @@ impl AssetSource for Assets {
             "icons/float-pane.svg" => Some(Cow::Borrowed(FLOAT_PANE_SVG.as_bytes())),
             "icons/minimize-pane.svg" => Some(Cow::Borrowed(MINIMIZE_PANE_SVG.as_bytes())),
             "icons/brain.svg" => Some(Cow::Borrowed(BRAIN_SVG.as_bytes())),
-            "icons/update.svg" => Some(Cow::Borrowed(UPDATE_SVG.as_bytes())),
             "icons/close.svg" => Some(Cow::Borrowed(CLOSE_SVG.as_bytes())),
             "icons/grip.svg" => Some(Cow::Borrowed(GRIP_SVG.as_bytes())),
             "icons/workspaces.svg" => Some(Cow::Borrowed(WORKSPACES_SVG.as_bytes())),

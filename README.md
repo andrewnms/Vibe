@@ -66,10 +66,10 @@ Grab the installer for your platform from the
 | Platform | Package |
 | :-- | :-- |
 |  **macOS** 13+ (Apple silicon and Intel) | `.dmg` |
-| 🪟 **Windows** 10 1809+ (x64) | Setup `.exe` |
-| 🐧 **Linux** x86-64 | AppImage, `.deb` or tarball |
+| 🪟 **Windows** 10 1809+ (x64) | `.zip` |
+| 🐧 **Linux** x86-64 | `.deb` or tarball |
 
-Installed copies update themselves.
+Installed copies don't update themselves; install a newer build over the old one.
 
 ## 🛠️ Build from source
 

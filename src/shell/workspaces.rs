@@ -39,10 +39,8 @@ impl Shell {
             arrow_fades: 0,
             overlay_drawn: false,
             last_snapshot: None,
-            pages: Vec::new(),
             retired: Vec::new(),
         };
-        cx.observe_global::<crate::updates::Updates>(|_, cx| cx.notify()).detach();
         // GX_FRESH=1 starts without the saved workspaces (and doesn't overwrite them).
         let fresh = std::env::var_os("GX_FRESH").is_some();
         let saved = if restore && !fresh { Saved::load() } else { None };

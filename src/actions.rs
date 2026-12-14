@@ -11,7 +11,7 @@ actions!(
         LineStart, LineEnd, SelectLineStart, SelectLineEnd, DocStart, DocEnd, SelectDocStart, SelectDocEnd,
         Up, Down, SelectUp, SelectDown, SelectAll, Copy, Cut, Paste, Undo, Redo, CharacterPalette,
         Complete, CycleMode,
-        Quit, CloseWindow, ZoomIn, ZoomOut, ZoomReset, TogglePalette, OpenSettings, ExportConversation, CheckForUpdates,
+        Quit, CloseWindow, ZoomIn, ZoomOut, ZoomReset, TogglePalette, OpenSettings, ExportConversation,
         CycleAppearance, ToggleHistory, ToggleTopbarIcons, Minimize, ToggleFiles, ToggleTerminal, SaveFile, Find, FindReplace, SearchWorkspace, Space,
         ToggleComment, ToggleBlockComment, IndentLines, OutdentLines, MoveLineUp, MoveLineDown, CopyLineUp, CopyLineDown,
         DeleteLines, InsertLineBelow, InsertLineAbove, SelectLine, SelectNextOccurrence, FindNext, FindPrevious,

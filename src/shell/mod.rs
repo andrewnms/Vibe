@@ -364,8 +364,6 @@ pub struct Shell {
     /// a snapshot now would show them).
     overlay_drawn: bool,
     last_snapshot: Option<std::time::Instant>,
-    /// Where web pages were when last drawn, for the update notice to avoid.
-    pages: Vec<Rect>,
     /// Replaced snapshots, freed on the next draw.
     retired: Vec<std::sync::Arc<gpui::RenderImage>>,
     /// Two-finger swipes between workspaces.

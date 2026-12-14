@@ -45,7 +45,6 @@ mod terminal;
 mod theme;
 mod themes;
 mod ui;
-mod updates;
 mod wake;
 mod workbench;
 #[cfg(windows)]
@@ -55,7 +54,7 @@ use std::{borrow::Cow, path::PathBuf};
 
 use gpui::{point, size, App, AppContext as _, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
 
-use crate::{actions::{CheckForUpdates, Quit}, app_state::load_state, theme::px, ui::icons::Assets};
+use crate::{actions::Quit, app_state::load_state, theme::px, ui::icons::Assets};
 
 static EXPLICIT_WORKSPACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -89,11 +88,9 @@ fn main() {
     }
     let explicit_workspace = std::env::args_os().nth(1).map(PathBuf::from);
     EXPLICIT_WORKSPACE.store(explicit_workspace.is_some(), std::sync::atomic::Ordering::Relaxed);
-    // Note which build this is now, before an update can replace the file.
+    // Note which build this is now, before a rebuild or reinstall can replace the file.
     #[cfg(unix)]
     host::build_id();
-    // Velopack install/update hooks; may apply a downloaded update and relaunch.
-    updates::init();
     // Desktop launchers commonly use the user's home or the filesystem root.
     // Reopen the last project there; explicit command-line folders still win.
     let launched_from_desktop = std::env::current_dir().map(|dir| {
@@ -110,7 +107,6 @@ fn main() {
     }
 
     Application::new().with_assets(Assets).run(move |cx: &mut App| {
-        updates::start(cx);
         cx.set_global(workbench::EditorSettings::load());
         cx.set_global(chat::history::History::load());
         cx.bind_keys(keymap::bindings(&keymap::load()));
@@ -118,7 +114,6 @@ fn main() {
             eprintln!("gx: couldn't load the file icon font: {e}");
         }
         cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.on_action(|_: &CheckForUpdates, cx| updates::check(cx));
         cx.on_app_quit(|_| {
             // Terminal shells keep running for next time.
             pty_host::quitting();

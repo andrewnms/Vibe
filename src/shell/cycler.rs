@@ -158,22 +158,6 @@ impl Shell {
         panes
     }
 
-    /// The web pages on screen. They're native views over everything gx draws.
-    pub(super) fn page_rects(&self, window: &Window, cx: &gpui::App) -> Vec<Rect> {
-        let mut pages = Vec::new();
-        for (id, _) in self.pane_rects(window) {
-            let Some(v) = self.view(id) else { continue };
-            let gx = v.gx.read(cx);
-            pages.extend(gx.reels.page_bounds().into_iter().map(|b| Rect {
-                x: f32::from(b.origin.x),
-                y: f32::from(b.origin.y),
-                w: f32::from(b.size.width),
-                h: f32::from(b.size.height),
-            }));
-        }
-        pages
-    }
-
     /// Photograph each pane on screen for its card (skipped while the
     /// switcher or cards cover them). Shrinking happens off the UI thread.
     pub(super) fn snap_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {

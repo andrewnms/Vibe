@@ -1,46 +1,13 @@
 # Releasing gx
 
-gx is open source under the MIT License. Installers and update feeds are published
-in this repository’s GitHub Releases.
-
-## Updates
-
-gx updates itself on macOS, Windows and Linux (AppImage) through
-[Velopack](https://velopack.io). Installed builds check the GitHub Releases of
-`govijr/Vibe` when gx opens and every 6 hours. If a check fails, gx tries
-again 5 minutes later. A newer version shows a notice in the window's bottom right
-corner: **Update** downloads it, then **Restart** installs it. A downloaded update
-is otherwise applied the next time gx starts. Closing the notice hides that version
-until gx reopens. **Check for Updates…** in the macOS gx menu shows its result there.
-
-To see the notice in a development build, run gx with `GX_SHOW` set to
-`update-available`, `update-downloading`, `update-ready` or `update-failed`. These
-previews never check for updates, and their buttons don't download or install anything.
-
-- Velopack pack id: `gx`; bundle ID / Windows AUMID: `dev.gx.app`
-- Channels, one per OS and architecture: `osx-arm64`, `osx-x64`, `win-x64`,
-  `linux-x64`. All of them live in the same GitHub release.
-- The app reads only **published, non-pre-release** releases. A release marked
-  pre-release or left as a draft is invisible to installed copies.
-- `vpk` (CLI) and the `velopack` crate are pinned to the same version,
-  `1.3.39-g8d2844f` (Cargo.toml and `.github/workflows/desktop.yml`).
-
-Development builds (`cargo run`), the `.deb` and the tarballs are not Velopack
-installs, so they never check for updates. Copies of 0.1.0 predate the updater
-and must be reinstalled once. So must copies of 0.2.1, which look for updates in this
-private repository and can't find them.
-
-The repository is named in `src/updates.rs` and `.github/workflows/desktop.yml`. Existing installations keep their original update URL. To
-migrate them, the one-time v0.2.5 workflow publishes the same Velopack channels to the old
-release repository after publishing them here. It requires the existing
-`RELEASES_TOKEN` secret. Retain that transition release until users have updated. Then future releases can be published here. Deleting or
-privatizing the old repository before that prevents those copies from updating.
+gx is open source under the MIT License. Installers are published in this
+repository’s GitHub Releases. gx does not update itself: install a newer build
+over the old one.
 
 ## One-time setup
 
-Make `govijr/Vibe` public before publishing a release. The workflow uses
-the built-in `GITHUB_TOKEN` with `contents: write` for the release job; no separate
-release repository token is needed. Configure the macOS signing secrets below.
+The workflow uses the built-in `GITHUB_TOKEN` with `contents: write` for the
+release job; no separate release repository token is needed. Configure the macOS signing secrets below.
 
 ## Publishing a release
 
@@ -56,12 +23,10 @@ The **Desktop builds** workflow then:
 
 - checks the tag matches the Cargo version;
 - on macOS, imports the Developer ID certificate into a temporary keychain,
-  signs and notarizes the app through `vpk pack`, then signs, notarizes and
-  staples the DMG and checks it with Gatekeeper (`spctl`);
-- downloads the previous release per channel so `vpk` can build delta updates;
-- runs `vpk upload github --merge --publish` for every channel into one
-  **published** release in `govijr/Vibe`, then attaches the DMGs, `.deb`,
-  tarballs and checksums.
+  signs the app, then signs, notarizes and staples the DMG and checks it with
+  Gatekeeper (`spctl`);
+- creates a release for the tag in this repository with the DMGs, `.deb`,
+  archives and checksums.
 
 Every desktop job must pass for the release job to run.
 
@@ -96,18 +61,14 @@ App Store Connect API > Team Keys, with the **Developer** role. Apple lets you
 download the `.p8` only once. Delete the local `.p12` and `.p8` copies after
 storing them.
 
-The `.pkg` installer is skipped: it needs a separate **Developer ID Installer**
-certificate. Set `GX_MACOS_SIGN_INSTALL_IDENTITY` to build it.
-
 ## App size
 
 gx is built for speed, not size: don't trade performance for a smaller app. Two
 things keep it smaller without changing how gx runs:
 
 - The license notices are zipped.
-- On macOS, `package.py` cuts vpk's universal `UpdateMac` down to the Mac being
-  built for, before `vpk pack` copies and signs it. Packaging stops if it can't
-  find it, or if a program in the finished app is for the wrong kind of Mac.
+- On macOS, packaging stops if the program in the finished app is for the wrong
+  kind of Mac.
 
 macOS builds print the installed size and the biggest files. The download (the
 DMG) is compressed, so it's much smaller than the installed app.
@@ -117,7 +78,7 @@ DMG) is compressed, so it's much smaller than the installed app.
 `packaging/notices.py` writes `THIRD-PARTY-NOTICES.txt` and
 `RUST-STANDARD-LIBRARY-NOTICES.html` for the platform being built, and
 `package.py` puts them, zipped as `THIRD-PARTY-NOTICES.zip`, in every package: in `gx.app/Contents/Resources` on macOS,
-next to the program on Windows and in the AppImage, and in `/usr/share/doc/gx` in
+next to the program on Windows, and in `/usr/share/doc/gx` in
 the `.deb` and tarball. Packaging fails if a dependency's license isn't in
 `ALLOWED` or its text is missing. Review the license before adding it to `ALLOWED`.
 
@@ -128,23 +89,15 @@ Every package also includes the project’s MIT `LICENSE`.
 ## Local packaging
 
 `python3 packaging/package.py` builds the packages for the current OS into
-`target/packages` (Velopack's output in `target/packages/velopack`). On macOS
-it needs `dmgbuild` (`python3 -m pip install dmgbuild`), which lays out the
+`target/packages`. On macOS it needs `dmgbuild` (`python3 -m pip install dmgbuild`), which lays out the
 DMG's drag-to-Applications window. The window's background is
 `packaging/dmg/background.png` (and `@2x`); edit `background.html` and run
-`packaging/dmg/render_background.sh` (needs Google Chrome) to regenerate it. It passes
-these to `vpk pack` and the DMG step when they are set:
-
-- macOS: `GX_MACOS_SIGN_APP_IDENTITY`, `GX_MACOS_NOTARY_PROFILE` (made with
-  `xcrun notarytool store-credentials gx-notary ...`; names need 3+ characters),
-  `GX_MACOS_KEYCHAIN`, `GX_MACOS_SIGN_INSTALL_IDENTITY`.
-- Windows: `GX_WINDOWS_AZURE_SIGN_FILE` (Azure Trusted Signing metadata JSON)
-  or `GX_WINDOWS_SIGN_PARAMS` (signtool arguments).
-- `GX_PREVIOUS_RELEASES_REPO`: a GitHub repository URL to download the previous
-  release from, for delta updates.
+`packaging/dmg/render_background.sh` (needs Google Chrome) to regenerate it. On
+macOS it signs and notarizes when these are set: `GX_MACOS_SIGN_APP_IDENTITY`,
+`GX_MACOS_NOTARY_PROFILE` (made with `xcrun notarytool store-credentials
+gx-notary ...`; names need 3+ characters) and `GX_MACOS_KEYCHAIN`.
 
 ## Not done yet
 
 Windows builds are not Authenticode signed, so SmartScreen warns on first
-install. Add Azure Trusted Signing (`GX_WINDOWS_AZURE_SIGN_FILE`) to the
-Windows job when an account exists.
+launch.
