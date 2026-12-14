@@ -37,7 +37,7 @@ pub(crate) fn mention_icon(kind: Kind, name: &str) -> AnyElement {
 }
 
 /// Attachments as compact chips: the file's icon (or the image itself) and its name.
-pub(crate) fn render_chips(items: &[Attachment], removable: Option<()>, cx: &mut Context<Gx>) -> AnyElement {
+pub(crate) fn render_chips(items: &[Attachment], removable: Option<()>, cx: &mut Context<Kkode>) -> AnyElement {
     let mut line = div().flex().flex_wrap().gap_1p5();
     for (i, a) in items.iter().enumerate() {
         let name = a.name();

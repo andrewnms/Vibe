@@ -4,12 +4,12 @@
 //! `Conversation` owns the connection to the agent, the requests waiting on
 //! it, what the agent can do and is set to (models, modes, effort, access),
 //! and the transcript it streams back. It takes no `gpui::Context` and
-//! knows nothing about panes, menus or focus: the desktop view (`chat::Gx`)
+//! knows nothing about panes, menus or focus: the desktop view (`chat::Kkode`)
 //! drives it, reads its state to draw, and handles the `Event`s it raises.
 //!
 //! Not yet separate: turns still carry decoded images (`media::Media`,
 //! `compose::Attachment`) and the view's fold state, and the responses to
-//! gx's own requests are still handled by the view (`chat::incoming`).
+//! kkode's own requests are still handled by the view (`chat::incoming`).
 
 pub mod format;
 pub mod model;

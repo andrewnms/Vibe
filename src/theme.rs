@@ -58,7 +58,7 @@ impl Palette {
         }
     }
 
-    /// `rrggbb,rrggbb,rrggbb`, as saved in ~/.gx/theme_custom.
+    /// `rrggbb,rrggbb,rrggbb`, as saved in ~/.kkode/theme_custom.
     pub fn encode(&self) -> String {
         format!("{},{},{}", hex(self.bg), hex(self.fg), hex(self.accent))
     }

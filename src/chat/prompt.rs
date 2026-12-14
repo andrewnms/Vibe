@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Gx {
+impl Kkode {
     pub(crate) fn submit(&mut self, cx: &mut Context<Self>) {
         let text = self.editor.text.trim().to_string();
         if text.is_empty() && self.attachments.is_empty() {

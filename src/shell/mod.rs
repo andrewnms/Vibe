@@ -1,4 +1,4 @@
-//! The window's root view. It holds a `Gx` per open conversation, each with
+//! The window's root view. It holds a `Kkode` per open conversation, each with
 //! its own agent, folder and terminals; those in a pane are
 //! drawn, and the rest keep working out of sight.
 //!
@@ -44,7 +44,7 @@ use crate::{
     theme::{px, rgb, rgba},
     inbox,
     app_state::{load_state, save_state, save_workspace, set_sidebar_pinned, set_sidebar_width, sidebar_pinned, sidebar_width, Sidebar},
-    chat::{Gx, Status},
+    chat::{Kkode, Status},
     ui::{ACCENT, BODY, DANGER, FAINT, HOVER_BG, INK, MUTED, line_icon, menu_row},
 };
 
@@ -52,7 +52,7 @@ use helpers::*;
 pub(crate) use motion::LayoutMotion;
 pub(crate) use helpers::{place_label, project_of};
 
-/// What a `Gx` asks of the window around it.
+/// What a `Kkode` asks of the window around it.
 pub enum ShellEvent {
     Navigate { back: bool },
     ToggleSwitcher,
@@ -89,7 +89,7 @@ pub enum ShellEvent {
     ThemeChanged(crate::theme::Appearance, crate::theme::Palette),
 }
 
-impl EventEmitter<ShellEvent> for Gx {}
+impl EventEmitter<ShellEvent> for Kkode {}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Axis {
@@ -102,7 +102,7 @@ pub enum Axis {
 struct View {
     id: u64,
     path: PathBuf,
-    gx: Entity<Gx>,
+    kkode: Entity<Kkode>,
     _subs: Vec<Subscription>,
     /// What it last looked like on screen, for its ⌃Tab card.
     snapshot: Option<std::sync::Arc<gpui::RenderImage>>,
@@ -339,7 +339,7 @@ pub struct Shell {
     agent_alert: Option<(u64, inbox::Id, inbox::AgentState, String, String)>,
     alert_serial: u64,
     folder_actions: Option<PathBuf>,
-    /// Projects opened before, most recent first; kept in ~/.gx/projects.
+    /// Projects opened before, most recent first; kept in ~/.kkode/projects.
     projects: Vec<PathBuf>,
     /// What last went wrong, shown in the switcher.
     error: Option<String>,

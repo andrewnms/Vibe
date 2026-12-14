@@ -1,5 +1,5 @@
 //! Minimal Agent Client Protocol client: newline-delimited JSON-RPC 2.0 over
-//! the agent's stdin and stdout, plus the registry of agents gx can drive.
+//! the agent's stdin and stdout, plus the registry of agents kkode can drive.
 
 use std::{
     collections::VecDeque,
@@ -231,7 +231,7 @@ impl AuthMethod {
             .into_iter()
             .flatten()
             // Gateway logins are only offered to clients that ask for them
-            // (`auth._meta.gateway`); gx doesn't, so leave out any that slip through.
+            // (`auth._meta.gateway`); kkode doesn't, so leave out any that slip through.
             .filter(|m| m["_meta"].get("gateway").is_none())
             .filter_map(|m| {
                 let id = m["id"].as_str()?.to_string();
@@ -267,8 +267,8 @@ impl Launch {
     }
 }
 
-/// A coding agent gx can drive over ACP: one of the built-ins, or one you
-/// add in `~/.gx/agents.json`.
+/// A coding agent kkode can drive over ACP: one of the built-ins, or one you
+/// add in `~/.kkode/agents.json`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Agent {
     id: String,
@@ -286,7 +286,7 @@ pub struct Agent {
     /// (config warnings): left out of the conversation.
     startup_noise: Vec<String>,
     /// An environment variable the adapter reads to find the agent's own
-    /// CLI, and that CLI's name: when you have it installed, gx points the
+    /// CLI, and that CLI's name: when you have it installed, kkode points the
     /// adapter at it, so it uses your login and version rather than the copy
     /// npx downloads.
     cli: Option<(String, String)>,
@@ -294,7 +294,7 @@ pub struct Agent {
 
 impl Agent {
     fn builtins() -> Vec<Agent> {
-        let fx_log = std::env::temp_dir().join("gx-fx-acp.log").to_string_lossy().into_owned();
+        let fx_log = std::env::temp_dir().join("kkode-fx-acp.log").to_string_lossy().into_owned();
         let fx_args = ["acp", "--log-file", fx_log.as_str()];
         vec![
             Agent {
@@ -377,7 +377,7 @@ impl Agent {
         ]
     }
 
-    /// Built-ins plus `~/.gx/agents.json`. An entry there with a built-in's
+    /// Built-ins plus `~/.kkode/agents.json`. An entry there with a built-in's
     /// id replaces it.
     pub fn all() -> Vec<Agent> {
         let mut agents = Self::builtins();
@@ -518,7 +518,7 @@ impl Agent {
     }
 }
 
-/// How long a cached npx package is run directly before gx goes through
+/// How long a cached npx package is run directly before kkode goes through
 /// npx once more, so npx can bring it up to date.
 const NPX_REFRESH: std::time::Duration = std::time::Duration::from_secs(3 * 24 * 3600);
 
@@ -547,7 +547,7 @@ fn npx_cached(spec: &str, update: bool) -> Option<(PathBuf, PathBuf)> {
         })
         .filter(|(_, m)| m.is_file())
         .max_by_key(|(_, m)| mtime(m))?;
-    let stamp = dir.join(".gx-checked");
+    let stamp = dir.join(".kkode-checked");
     let checked = mtime(&stamp).max(mtime(&manifest))?;
     if update && checked.elapsed().map_or(true, |age| age > NPX_REFRESH) {
         let _ = std::fs::write(&stamp, b"");
@@ -566,10 +566,10 @@ fn npx_cached(spec: &str, update: bool) -> Option<(PathBuf, PathBuf)> {
 }
 
 pub fn agents_path() -> Option<PathBuf> {
-    crate::platform::gx_dir().map(|h| h.join("agents.json"))
+    crate::platform::kkode_dir().map(|h| h.join("agents.json"))
 }
 
-/// Agents from `~/.gx/agents.json`, re-read only when the file changes.
+/// Agents from `~/.kkode/agents.json`, re-read only when the file changes.
 fn user_agents() -> Vec<Agent> {
     static CACHE: Mutex<Option<(Option<SystemTime>, Vec<Agent>)>> = Mutex::new(None);
     let Some(path) = agents_path() else { return vec![] };
@@ -582,7 +582,7 @@ fn user_agents() -> Vec<Agent> {
     }
     let agents = match std::fs::read_to_string(&path) {
         Ok(text) => parse_agents(&text).unwrap_or_else(|e| {
-            eprintln!("gx: {}: {e}", path.display());
+            eprintln!("kkode: {}: {e}", path.display());
             vec![]
         }),
         Err(_) => vec![],
@@ -612,7 +612,7 @@ pub fn parse_agents(text: &str) -> Result<Vec<Agent>, String> {
             launches: vec![Launch { bin: command.to_string(), args }],
             bin_env: None,
             env,
-            install_hint: cfg["installHint"].as_str().map(str::to_string).unwrap_or_else(|| format!("Vibe couldn't find `{command}`.")),
+            install_hint: cfg["installHint"].as_str().map(str::to_string).unwrap_or_else(|| format!("kkode couldn't find `{command}`.")),
             notices: vec![],
             startup_noise: vec![],
             cli: None,

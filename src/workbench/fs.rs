@@ -32,7 +32,7 @@ pub(crate) struct Directory {
 }
 
 impl Directory {
-    pub(super) fn from_view(view: &Gx) -> Self {
+    pub(super) fn from_view(view: &Kkode) -> Self {
         Self { path: view.workspace.clone() }
     }
 

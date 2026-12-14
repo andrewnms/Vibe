@@ -9,7 +9,7 @@ pub(crate) enum NavigationTab {
     Tool(crate::docks::Tool),
 }
 
-impl Gx {
+impl Kkode {
     pub(crate) fn editor_open_files(&self) -> Vec<String> {
         self.bench.files().filter_map(|file| file.path().map(str::to_string)).collect()
     }

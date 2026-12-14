@@ -1,8 +1,6 @@
 <div align="center">
 
-<!-- <img width="470" height="155" alt="vibe-wordmark-cutout" src="https://github.com/user-attachments/assets/24fa8318-8c9e-4b3a-9056-d2124c7411f8" /> -->
-
-# Vibe
+# kkode
 
 ### Everything you need to build software, together in one quiet window.
 
@@ -10,17 +8,14 @@ Coding agents · Terminals · Files
 
 <br />
 
-[![Latest release](https://img.shields.io/github/v/release/govijr/Vibe?style=for-the-badge&label=release&color=8b5cf6)](https://github.com/govijr/Vibe/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built_with-Rust-f97316?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Platforms](https://img.shields.io/badge/macOS_·_Windows_·_Linux-111827?style=for-the-badge)](#-install)
 
 <br />
 
-**[⬇️ Download](https://github.com/govijr/Vibe/releases/latest)** &nbsp;·&nbsp;
 **[📖 Docs](docs/)** &nbsp;·&nbsp;
-**[🤝 Contributing](CONTRIBUTING.md)** &nbsp;·&nbsp;
-**[🐛 Report a bug](https://github.com/govijr/Vibe/issues/new/choose)**
+**[🤝 Contributing](CONTRIBUTING.md)**
 
 <br />
 
@@ -29,14 +24,14 @@ Coding agents · Terminals · Files
 </div>
 
 > [!NOTE]
-> Vibe is early. Things will change and some will break. The Windows and Linux builds are in beta.
+> kkode is early. Things will change and some will break. The Windows and Linux builds are in beta.
 
 <br />
 
-## ✨ Why Vibe
+## ✨ Why kkode
 
 Working with a coding agent usually means a chat in one window, terminals in another and
-the files it touched in a third. **Vibe puts them in one window**: the conversation, its
+the files it touched in a third. **kkode puts them in one window**: the conversation, its
 terminals and a file reader, with as many workspaces as you like a keystroke apart.
 
 <table>
@@ -60,8 +55,8 @@ OS's own web view. No Electron.
 
 ## 📦 Install
 
-Grab the installer for your platform from the
-**[latest release](https://github.com/govijr/Vibe/releases/latest)**:
+There are no published builds yet. Build the app yourself (below), or package it with
+`python3 packaging/package.py` (see [docs/platforms.md](docs/platforms.md)):
 
 | Platform | Package |
 | :-- | :-- |
@@ -77,10 +72,12 @@ You need current stable Rust, Git, and your platform's C/C++ toolchain
 (Xcode Command Line Tools on macOS, Visual Studio Build Tools on Windows).
 
 ```sh
-git clone https://github.com/govijr/Vibe.git
-cd Vibe
+git clone <this repository> kkode
+cd kkode
 cargo run
 ```
+
+On macOS, `packaging/bundle.sh` builds `dist/kkode.app`.
 
 Run the tests:
 
@@ -96,7 +93,7 @@ cargo test --locked -- --test-threads=1
 
 | | |
 | :-- | :-- |
-| 🤖 [Agents](docs/agents.md) | 🧰 [Vibe Host](docs/host.md) |
+| 🤖 [Agents](docs/agents.md) | 🧰 [kkode Host](docs/host.md) |
 | 💻 [Platforms and building](docs/platforms.md) | 🚀 [Releasing](RELEASING.md) |
 
 <details>
@@ -122,24 +119,24 @@ before you start, and please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## 📄 License
 
-Vibe is open source under the [MIT License](LICENSE). Third-party components keep their
+kkode is open source under the [MIT License](LICENSE). Third-party components keep their
 own licenses. Installers include the full notices, which
 [`packaging/notices.py`](packaging/notices.py) generates.
 
 <details>
-<summary>Icons and trademark</summary>
+<summary>Icons and origin</summary>
 <br />
 
 The file icons are from [Seti UI](assets/SETI-LICENSE), and the brand icons are from
 [Simple Icons](assets/simple-icons/LICENSE.md).
 
-The Vibe name and logo are not covered by the MIT license. If you distribute a modified version,
-please give it a different name.
+kkode is a fork of [Vibe](https://github.com/govijr/vibe) by govijr, used under its MIT
+License. It doesn't use the Vibe name or logo.
 
 </details>
 
 <br />
 
 <div align="center">
-<sub>Made with 🦀 and a lot of quiet. If Vibe helps you, a ⭐ goes a long way.</sub>
+<sub>Made with 🦀 and a lot of quiet. If kkode helps you, a ⭐ goes a long way.</sub>
 </div>

@@ -41,8 +41,8 @@ impl Shell {
             last_snapshot: None,
             retired: Vec::new(),
         };
-        // GX_FRESH=1 starts without the saved workspaces (and doesn't overwrite them).
-        let fresh = std::env::var_os("GX_FRESH").is_some();
+        // KKODE_FRESH=1 starts without the saved workspaces (and doesn't overwrite them).
+        let fresh = std::env::var_os("KKODE_FRESH").is_some();
         let saved = if restore && !fresh { Saved::load() } else { None };
         if restore && !fresh && crate::pty_host::enabled() {
             // Shells from the last launch that won't come back end now.
@@ -80,15 +80,15 @@ impl Shell {
                 break;
             }
         }));
-        // Test hooks, like Gx's: GX_SHOW=switcher opens the switcher;
-        // GX_SPLIT=row|column opens a second pane.
-        if std::env::var("GX_SHOW").as_deref() == Ok("switcher") {
+        // Test hooks, like Kkode's: KKODE_SHOW=switcher opens the switcher;
+        // KKODE_SPLIT=row|column opens a second pane.
+        if std::env::var("KKODE_SHOW").as_deref() == Ok("switcher") {
             shell.switcher = true;
         }
-        if std::env::var("GX_SHOW").as_deref() == Ok("inbox") {
+        if std::env::var("KKODE_SHOW").as_deref() == Ok("inbox") {
             shell.inbox = Some(Default::default());
         }
-        match std::env::var("GX_SPLIT").as_deref() {
+        match std::env::var("KKODE_SPLIT").as_deref() {
             Ok("row") => shell.split(shell.focused, Axis::Row, window, cx),
             Ok("column") => shell.split(shell.focused, Axis::Column, window, cx),
             _ => {}
@@ -122,13 +122,13 @@ impl Shell {
         let id = self.next_id;
         self.next_id += 1;
         let chat = saved.map(|s| s.chat.clone());
-        let gx = cx.new(|cx| Gx::new_restored(path.clone(), chat, window, cx));
+        let kkode = cx.new(|cx| Kkode::new_restored(path.clone(), chat, window, cx));
         if let Some(saved) = saved {
-            gx.update(cx, |gx, cx| gx.restore_view(saved, window, cx));
+            kkode.update(cx, |kkode, cx| kkode.restore_view(saved, window, cx));
         }
         let mut last_dialog_open = false;
         let subs = vec![
-            cx.subscribe_in(&gx, window, move |this, _, ev: &ShellEvent, window, cx| {
+            cx.subscribe_in(&kkode, window, move |this, _, ev: &ShellEvent, window, cx| {
                 match ev {
                     ShellEvent::Navigate { back } => this.navigate(*back, window, cx),
                     ShellEvent::ToggleSwitcher => {
@@ -147,17 +147,17 @@ impl Shell {
                     ShellEvent::ChatFocusChanged => {}
                     ShellEvent::OpenPane(kind) => {
                         if let Some(view) = this.view(id) {
-                            view.gx.update(cx, |gx, cx| gx.open_workspace_pane(kind.clone(), window, cx));
+                            view.kkode.update(cx, |kkode, cx| kkode.open_workspace_pane(kind.clone(), window, cx));
                         }
                     }
                     ShellEvent::TogglePane(kind) => {
                         if let Some(view) = this.view(id) {
-                            view.gx.update(cx, |gx, cx| gx.toggle_workspace_pane(kind.clone(), window, cx));
+                            view.kkode.update(cx, |kkode, cx| kkode.toggle_workspace_pane(kind.clone(), window, cx));
                         }
                     }
                     ShellEvent::OpenSearchHit(hit) => {
                         if let Some(view) = this.view(id) {
-                            view.gx.update(cx, |gx, cx| gx.open_search_hit_pane(hit.clone(), window, cx));
+                            view.kkode.update(cx, |kkode, cx| kkode.open_search_hit_pane(hit.clone(), window, cx));
                         }
                     }
                     ShellEvent::OpenHistoryChat { agent, session, cwd, split } => {
@@ -204,14 +204,14 @@ impl Shell {
             }),
             // Redraw the switcher's busy dots and the inbox while they're
             // open, and the inbox badge when what wants you changes.
-            cx.observe(&gx, move |this, _, cx| {
+            cx.observe(&kkode, move |this, _, cx| {
                 if this.focused == id { this.record_navigation(cx); }
                 this.check_agent_alerts(cx);
                 let attention = this.attention_count(cx);
                 let dialog_open = this.view(id).is_some_and(|view| {
-                    let gx = view.gx.read(cx);
-                    gx.settings || gx.split_chats.iter().any(|(id, pane)| pane.read(cx).settings
-                        && (gx.chat_tree.contains(*id) || gx.floating_chats.iter().any(|f| f.id == *id && !f.minimized)))
+                    let kkode = view.kkode.read(cx);
+                    kkode.settings || kkode.split_chats.iter().any(|(id, pane)| pane.read(cx).settings
+                        && (kkode.chat_tree.contains(*id) || kkode.floating_chats.iter().any(|f| f.id == *id && !f.minimized)))
                 });
                 let dialog_changed = dialog_open != last_dialog_open;
                 last_dialog_open = dialog_open;
@@ -222,7 +222,7 @@ impl Shell {
                 }
             }),
         ];
-        self.views.push(View { id, path, gx, _subs: subs, snapshot: None });
+        self.views.push(View { id, path, kkode, _subs: subs, snapshot: None });
         id
     }
 
@@ -231,7 +231,7 @@ impl Shell {
         self.recent.retain(|x| *x != id);
         self.recent.insert(0, id);
         if let Some(v) = self.view(id) {
-            window.focus(&v.gx.read(cx).focus);
+            window.focus(&v.kkode.read(cx).focus);
             save_workspace(&v.path);
         }
         self.record_navigation(cx);
@@ -255,9 +255,9 @@ impl Shell {
     /// Stop drawing a view that left the layout; it keeps working.
     pub(super) fn hide(&mut self, id: u64, cx: &mut Context<Self>) {
         if let Some(v) = self.view(id) {
-            v.gx.update(cx, |gx, cx| {
-                gx.hide_chat_view();
-                for (_, chat) in &gx.split_chats {
+            v.kkode.update(cx, |kkode, cx| {
+                kkode.hide_chat_view();
+                for (_, chat) in &kkode.split_chats {
                     chat.update(cx, |chat, _| chat.hide_chat_view());
                 }
             });
@@ -266,12 +266,12 @@ impl Shell {
 
     pub(super) fn open_local_project(&mut self, from: u64, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         // Reuse the initial chooser, but don't replace any open conversation.
-        let empty = self.view(from).is_some_and(|v| matches!(v.gx.read(cx).conv.status, Status::NeedsFolder));
+        let empty = self.view(from).is_some_and(|v| matches!(v.kkode.read(cx).conv.status, Status::NeedsFolder));
         if empty && path.is_dir() && path != Path::new("/") {
             let path = path.canonicalize().unwrap_or(path);
             if let Some(view) = self.views.iter_mut().find(|v| v.id == from) {
-                view.gx.update(cx, |gx, cx| {
-                    gx.open_workspace(path.clone());
+                view.kkode.update(cx, |kkode, cx| {
+                    kkode.open_workspace(path.clone());
                     cx.notify();
                 });
                 view.path = path.clone();
@@ -294,8 +294,8 @@ impl Shell {
                 let message = format!("Couldn't start a blank workspace: {e}");
                 self.error = Some(message.clone());
                 if let Some(view) = self.view(from) {
-                    view.gx.update(cx, |gx, cx| {
-                        gx.show_flash(message);
+                    view.kkode.update(cx, |kkode, cx| {
+                        kkode.show_flash(message);
                         cx.notify();
                     });
                 }
@@ -316,7 +316,7 @@ impl Shell {
             .views
             .iter()
             .filter(|v| v.path == path)
-            .max_by_key(|v| (shown.contains(&v.id), v.gx.read(cx).has_busy_chat(cx)))
+            .max_by_key(|v| (shown.contains(&v.id), v.kkode.read(cx).has_busy_chat(cx)))
             .map(|v| v.id);
         let id = existing.unwrap_or_else(|| self.open_view(path, window, cx));
         self.show(id, window, cx);
@@ -342,7 +342,7 @@ impl Shell {
         // view of its folder, stays reachable from the switcher.
         let (path, busy) = match self.view(id) {
             Some(v) => {
-                let view = v.gx.read(cx);
+                let view = v.kkode.read(cx);
                 (v.path.clone(), view.has_busy_chat(cx) || view.has_unsettled_file_edits()
                     || view.split_chats.iter().any(|(_, pane)| pane.read(cx).has_unsettled_file_edits()))
             }
@@ -357,7 +357,7 @@ impl Shell {
         }
     }
 
-    /// Another workspace (a whole gx: its chats and tools) in `path`, even
+    /// Another workspace (a whole kkode: its chats and tools) in `path`, even
     /// if one is already open there.
     pub(super) fn new_workspace(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let id = self.open_view(path.canonicalize().unwrap_or(path), window, cx);
@@ -369,7 +369,7 @@ impl Shell {
         if self.views.len() < 2 {
             return;
         }
-        if let Some(view) = self.view(id).map(|view| view.gx.clone())
+        if let Some(view) = self.view(id).map(|view| view.kkode.clone())
             && !view.update(cx, |view, cx| {
                 let ready = view.save_workspace_panes(cx);
                 cx.notify();
@@ -429,7 +429,7 @@ impl Shell {
     pub(super) fn close_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.switcher = false;
         if let Some(v) = self.view(self.focused) {
-            window.focus(&v.gx.read(cx).focus);
+            window.focus(&v.kkode.read(cx).focus);
         }
         cx.notify();
     }

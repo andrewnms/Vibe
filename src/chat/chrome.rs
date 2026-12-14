@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Gx {
+impl Kkode {
     // ---------- rendering: chrome ----------
 
     pub(crate) fn goto_turn(&mut self, i: usize) {

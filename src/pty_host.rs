@@ -1,4 +1,4 @@
-//! Vibe Host's PTY service. A desktop tab attaches by ID, replays recent
+//! kkode Host's PTY service. A desktop tab attaches by ID, replays recent
 //! output, then streams new bytes. The host owns each shell until it exits or
 //! a client explicitly closes it.
 
@@ -10,7 +10,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-/// Set as gx quits: tabs going away then keep their shells.
+/// Set as kkode quits: tabs going away then keep their shells.
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
 pub fn quitting() {
@@ -113,7 +113,7 @@ mod unix {
 
     use super::*;
 
-    // ---------- in gx: the tab's end ----------
+    // ---------- in kkode: the tab's end ----------
 
     /// Connect to the host, starting it if it isn't running.
     fn connect() -> io::Result<UnixStream> {
@@ -132,7 +132,7 @@ mod unix {
         }
     }
 
-    /// End every shell but these (the ones gx reopened).
+    /// End every shell but these (the ones kkode reopened).
     pub fn retain(ids: &[u64]) {
         if let Ok(path) = socket_path() {
             if let Ok(mut s) = UnixStream::connect(path) {
@@ -267,7 +267,7 @@ mod unix {
                 Ok(())
             }
             RETAIN => {
-                // Only shells no tab is showing: another gx running at the
+                // Only shells no tab is showing: another kkode running at the
                 // same time keeps its own.
                 let keep: Vec<u64> = serde_json::from_slice(&payload).unwrap_or_default();
                 let gone: Vec<u64> = shells()
@@ -348,7 +348,7 @@ mod unix {
                 let pty = match tty::new(&opts, ws, spawn.id) {
                     Ok(p) => p,
                     Err(e) => {
-                        let _ = conn.write_all(format!("\r\nVibe couldn't start {}: {e}\r\n", spawn.program).as_bytes());
+                        let _ = conn.write_all(format!("\r\nkkode couldn't start {}: {e}\r\n", spawn.program).as_bytes());
                         return Err(e);
                     }
                 };
@@ -382,12 +382,12 @@ mod unix {
             out.0.drain(..over);
             if let Some(tab) = out.1.as_mut() {
                 if tab.write_all(&buf[..n]).is_err() {
-                    // The tab went (gx quit): keep going without it.
+                    // The tab went (kkode quit): keep going without it.
                     out.1 = None;
                 }
             }
         }
-        // The shell exited: the tab's connection closing tells gx.
+        // The shell exited: the tab's connection closing tells kkode.
         let same = shells().lock().unwrap().get(&id).is_some_and(|s| Arc::ptr_eq(s, &shell));
         if same {
             use std::os::unix::process::ExitStatusExt;

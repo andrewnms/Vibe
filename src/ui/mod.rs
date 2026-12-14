@@ -1,5 +1,5 @@
 //! Shared look: the palette, menus, buttons, icons and animations used
-//! across gx's views.
+//! across kkode's views.
 
 pub(crate) mod icons;
 
@@ -117,7 +117,7 @@ pub(crate) fn pin_button(id: &'static str, pinned: bool) -> gpui::Stateful<gpui:
 /// How long every open, switch and reveal takes.
 pub(crate) const SWING_MS: u64 = 340;
 
-/// The working dot at `opacity`. `Gx::tick` blinks it twice a second: a
+/// The working dot at `opacity`. `Kkode::tick` blinks it twice a second: a
 /// repeating gpui animation would redraw the whole window every display
 /// frame for as long as the agent works.
 pub(crate) fn working_dot(opacity: f32) -> impl IntoElement {

@@ -26,7 +26,7 @@ use crate::{
     platform,
     theme::{self, px, rgb, rgba},
     workbench::{media_kind_for, MediaKind},
-    chat::Gx,
+    chat::Kkode,
     ui::{BODY, FAINT, INK, MUTED},
 };
 
@@ -250,7 +250,7 @@ fn decode(bytes: Vec<u8>) -> Result<Picture, String> {
         if head.contains("<svg") {
             return Ok((Drawn::Whole(Arc::new(gpui::Image::from_bytes(ImageFormat::Svg, bytes))), None));
         }
-        return Err("This isn't an image gx can show".into());
+        return Err("This isn't an image kkode can show".into());
     };
     let reader = ImageReader::with_format(Cursor::new(&bytes), format);
     if format == image::ImageFormat::Gif {
@@ -279,7 +279,7 @@ fn poster(path: &Path) -> Result<Picture, String> {
     if !path.is_file() {
         return Err("File not found".into());
     }
-    let dir = std::env::temp_dir().join(format!("gx-poster-{}-{:x}", std::process::id(), rand::random::<u64>()));
+    let dir = std::env::temp_dir().join(format!("kkode-poster-{}-{:x}", std::process::id(), rand::random::<u64>()));
     std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
     let out = dir.join("poster.png");
     let mut found = false;
@@ -319,7 +319,7 @@ fn finishes(mut cmd: Command) -> bool {
 
 // ---------- showing ----------
 
-impl Gx {
+impl Kkode {
     /// The file `media` is on this computer, with relative paths from `base`.
     fn media_file(&self, media: &Media, base: &Path) -> Option<PathBuf> {
         match &media.source {
@@ -347,7 +347,7 @@ impl Gx {
             (Source::Link(target), Kind::Image) if target.starts_with("data:") => {
                 let target = target.clone();
                 Box::new(move || {
-                    let data = target.split_once(";base64,").ok_or("This isn't an image gx can show")?.1;
+                    let data = target.split_once(";base64,").ok_or("This isn't an image kkode can show")?.1;
                     decode(STANDARD.decode(data).map_err(|e| e.to_string())?)
                 })
             }
@@ -523,7 +523,7 @@ mod tests {
 
     #[test]
     fn finds_local_files() {
-        let dir = std::env::temp_dir().join(format!("gx-media-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kkode-media-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("my shot.png");
         std::fs::write(&file, png(1, 1)).unwrap();

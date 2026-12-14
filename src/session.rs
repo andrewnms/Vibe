@@ -1,6 +1,6 @@
 //! The window's workspaces, saved so they reopen as they were.
 //!
-//! Everything lives in ~/.gx/workspaces.json: each workspace's folder, its conversation and the split-off chats beside it, which tools
+//! Everything lives in ~/.kkode/workspaces.json: each workspace's folder, its conversation and the split-off chats beside it, which tools
 //! were open (Files with the file being viewed, the terminal's
 //! tabs and the shells behind them), how the window's
 //! panes were split, which pane
@@ -177,8 +177,8 @@ impl SavedNode {
 
 /// The model and effort a conversation was using. Agents don't reliably
 /// keep these with a conversation: some reopen it on whatever their own
-/// settings say now. Each has its own file in ~/.gx/models, so windows
-/// and other copies of gx can't overwrite each other's.
+/// settings say now. Each has its own file in ~/.kkode/models, so windows
+/// and other copies of kkode can't overwrite each other's.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Choice {
@@ -247,7 +247,7 @@ impl Saved {
 
 // ---------- what a workspace saves and how it comes back ----------
 
-impl crate::chat::Gx {
+impl crate::chat::Kkode {
     pub(crate) fn saved_chat(&self) -> SavedChat {
         SavedChat {
             agent: Some(self.conv.agent.id().to_string()),

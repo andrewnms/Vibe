@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 pub enum Attachment {
     Image { name: String, image: Arc<Image> },
     File { path: PathBuf },
-    /// Text picked out of somewhere in gx, such as terminal output.
+    /// Text picked out of somewhere in kkode, such as terminal output.
     Text { name: String, text: String },
     /// An earlier conversation, as a Markdown transcript.
     Chat { title: String, text: String },
@@ -302,9 +302,9 @@ pub enum Trigger {
 pub enum Kind {
     /// A command the agent itself offers.
     Command,
-    /// A skill on disk (a folder with SKILL.md); gx sends its instructions.
+    /// A skill on disk (a folder with SKILL.md); kkode sends its instructions.
     Skill,
-    /// Something gx does itself, like opening Files.
+    /// Something kkode does itself, like opening Files.
     Action,
     File,
     Folder,
@@ -316,7 +316,7 @@ impl Kind {
         match self {
             Kind::Command => "Commands",
             Kind::Skill => "Skills",
-            Kind::Action => "Vibe",
+            Kind::Action => "kkode",
             Kind::File => "Files",
             Kind::Folder => "Folders",
             Kind::Chat => "Past chats",
@@ -353,7 +353,7 @@ pub struct Command {
     pub path: Option<PathBuf>,
 }
 
-/// What gx can do from the `/` menu without the agent.
+/// What kkode can do from the `/` menu without the agent.
 pub fn app_actions() -> Vec<Command> {
     [
         ("new", "Start a new conversation"),
@@ -425,7 +425,7 @@ pub fn token_at(text: &str, cursor: usize) -> Option<(Trigger, std::ops::Range<u
     }
 }
 
-/// Commands matching `query`, grouped as agent commands, skills, then gx's
+/// Commands matching `query`, grouped as agent commands, skills, then kkode's
 /// own; within each, name starts first, then name contains, then
 /// description mentions.
 pub fn slash_choices(commands: &[Command], query: &str) -> Vec<Choice> {
@@ -519,20 +519,20 @@ pub fn file_choices(files: &[String], query: &str) -> Vec<Choice> {
     files_out
 }
 
-/// A past conversation for `@` mentions: one gx saved, or one the agent lists.
+/// A past conversation for `@` mentions: one kkode saved, or one the agent lists.
 #[derive(Clone)]
 pub struct ChatRef {
     pub id: String,
     pub title: String,
-    /// gx's own transcript, when it has one.
+    /// kkode's own transcript, when it has one.
     pub path: Option<PathBuf>,
     pub cwd: String,
     pub when: String,
 }
 
-/// Where gx keeps conversation transcripts: ~/.gx/chats/<session>.md.
+/// Where kkode keeps conversation transcripts: ~/.kkode/chats/<session>.md.
 pub fn chats_dir() -> Option<PathBuf> {
-    crate::platform::gx_dir().map(|h| h.join("chats"))
+    crate::platform::kkode_dir().map(|h| h.join("chats"))
 }
 
 /// A session id as a file name.
@@ -752,7 +752,7 @@ mod tests {
 
     #[test]
     fn pasted_paths() {
-        let dir = std::env::temp_dir().join("gx test dir");
+        let dir = std::env::temp_dir().join("kkode test dir");
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("a b.png");
         std::fs::write(&f, b"x").unwrap();

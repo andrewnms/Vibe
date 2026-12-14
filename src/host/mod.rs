@@ -1,8 +1,8 @@
-//! Vibe Host: a private background process that owns the desktop's agent
+//! kkode Host: a private background process that owns the desktop's agent
 //! processes, terminal shells and file work, so they
 //! outlive a window and keep running across a restart. The desktop starts
 //! it on its first workspace operation and talks to it over same-user Unix
-//! sockets under `~/.gx/host`.
+//! sockets under `~/.kkode/host`.
 pub(crate) mod acp_client;
 pub(crate) mod command;
 pub(crate) mod ipc;
@@ -17,7 +17,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, String>;
 
-/// Set when this process is Vibe Host. Code shared with the desktop must
+/// Set when this process is kkode Host. Code shared with the desktop must
 /// then do its work in-process rather than asking a host, or it would start
 /// another host.
 static IN_HOST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -53,9 +53,9 @@ pub(crate) fn build_id() -> &'static str {
 }
 
 pub(crate) fn host_dir() -> Result<PathBuf> {
-    let dir = match std::env::var_os("VIBE_HOST_STATE_DIR") {
+    let dir = match std::env::var_os("KKODE_HOST_STATE_DIR") {
         Some(path) => PathBuf::from(path),
-        None => crate::platform::gx_dir()
+        None => crate::platform::kkode_dir()
             .ok_or("No home directory.")?
             .join("host"),
     };
@@ -69,14 +69,14 @@ pub(crate) fn host_dir() -> Result<PathBuf> {
         || metadata.mode() & 0o077 != 0
         || metadata.uid() != rustix::process::getuid().as_raw()
     {
-        return Err("The Vibe host directory must be private and owned by this user.".into());
+        return Err("The kkode host directory must be private and owned by this user.".into());
     }
     Ok(dir)
 }
 
 pub(crate) fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
     if args.next().as_deref() != Some("serve") {
-        return Err("Usage: gx host serve".into());
+        return Err("Usage: kkode host serve".into());
     }
     IN_HOST.store(true, std::sync::atomic::Ordering::Release);
     build_id();
@@ -90,7 +90,7 @@ pub(crate) fn run(mut args: impl Iterator<Item = String>) -> Result<()> {
         .open(dir.join("lock"))
         .map_err(|e| e.to_string())?;
     lock.try_lock()
-        .map_err(|_| "Vibe Host is already running.")?;
+        .map_err(|_| "kkode Host is already running.")?;
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     crate::pty_host::listen(&dir).map_err(|error| error.to_string())?;
     ipc::listen(&dir).map_err(|error| error.to_string())?;
@@ -110,7 +110,7 @@ fn raise_file_limit() {
         if limit.rlim_cur < target {
             limit.rlim_cur = target;
             if libc::setrlimit(libc::RLIMIT_NOFILE, &limit) != 0 {
-                eprintln!("vibe host: could not raise the open file limit: {}", std::io::Error::last_os_error());
+                eprintln!("kkode host: could not raise the open file limit: {}", std::io::Error::last_os_error());
             }
         }
     }

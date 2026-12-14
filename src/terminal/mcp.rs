@@ -1,8 +1,8 @@
-//! gx's built-in MCP server: tools the agent can call to use the terminal
+//! kkode's built-in MCP server: tools the agent can call to use the terminal
 //! drawer.
 //!
 //! It speaks MCP's streamable HTTP transport on 127.0.0.1, on a random port,
-//! and only answers requests that carry a token gx made for the
+//! and only answers requests that carry a token kkode made for the
 //! conversation. The token reaches the agent with the server's address, so
 //! other programs on the computer can't type into the user's terminal.
 //!
@@ -21,7 +21,7 @@ use std::{
 
 use serde_json::{json, Value};
 
-pub const NAME: &str = "gx-terminal";
+pub const NAME: &str = "kkode-terminal";
 
 /// One tool call waiting for the UI thread.
 pub struct Call {
@@ -218,8 +218,8 @@ fn handle_authorized(msg: &Value, inbox: &Mutex<VecDeque<Call>>, authorization: 
         "initialize" => Ok(json!({
             "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": NAME, "title": "gx terminal", "version": env!("CARGO_PKG_VERSION")},
-            "instructions": "gx supplies tools for its visible terminal drawer. \
+            "serverInfo": {"name": NAME, "title": "kkode terminal", "version": env!("CARGO_PKG_VERSION")},
+            "instructions": "kkode supplies tools for its visible terminal drawer. \
                 To inspect the user's terminal, use terminal_list and terminal_read.",
         })),
         "ping" => Ok(json!({})),
@@ -247,7 +247,7 @@ fn handle_authorized(msg: &Value, inbox: &Mutex<VecDeque<Call>>, authorization: 
                 crate::wake::poke();
                 let outcome = rx.recv_timeout(Duration::from_secs(60)).unwrap_or_else(|_| {
                     cancelled.store(true, Ordering::Release);
-                    Err("gx didn't answer in time".into())
+                    Err("kkode didn't answer in time".into())
                 });
                 Ok(match outcome {
                     Ok(text) => json!({"content": [{"type": "text", "text": text}]}),
@@ -289,7 +289,7 @@ pub(crate) fn catalog() -> Vec<Value> {
     vec![
         json!({
             "name": "terminal_run",
-            "description": "Run a shell command in a new tab of gx's terminal drawer, in the project folder, where the user can watch it. Waits for it to finish (up to timeout_secs) and returns the exit code and output. Long-running commands such as dev servers keep running in their tab; check them later with terminal_read.",
+            "description": "Run a shell command in a new tab of kkode's terminal drawer, in the project folder, where the user can watch it. Waits for it to finish (up to timeout_secs) and returns the exit code and output. Long-running commands such as dev servers keep running in their tab; check them later with terminal_read.",
             "inputSchema": obj(
                 json!({
                     "command": {"type": "string", "description": "Shell command line"},

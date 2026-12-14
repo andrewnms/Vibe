@@ -38,7 +38,7 @@ use crate::{
     file_icons,
     md,
     theme::{px, rgb, rgba},
-    chat::{token_style, Gx},
+    chat::{token_style, Kkode},
     ui::{ACCENT, BODY, FAINT, HOVER_BG, INK, MUTED},
 };
 

@@ -1,5 +1,5 @@
 //! The agent inbox: what every conversation in the window is doing, and which
-//! ones want you. Each `Gx` (and each split-off chat inside one) reports an
+//! ones want you. Each `Kkode` (and each split-off chat inside one) reports an
 //! [`Entry`]; the shell gathers them, sorts them by urgency and draws them in
 //! a sidebar on the window's left, where the chat history opens too.
 
@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use gpui::{App, Entity};
 
-use crate::chat::{clip, Gx, Item, Status};
+use crate::chat::{clip, Kkode, Item, Status};
 
 /// Where an agent stands, from your side of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -126,7 +126,7 @@ pub struct Ask {
 /// One conversation's line in the inbox.
 pub struct Entry {
     /// The conversation itself, to answer or mark read.
-    pub gx: Entity<Gx>,
+    pub kkode: Entity<Kkode>,
     /// The shell's view it lives in, and its split chat there (None for the
     /// view's own conversation).
     pub view: u64,
@@ -147,7 +147,7 @@ impl Entry {
     }
 }
 
-impl Gx {
+impl Kkode {
     /// The permission question waiting in the latest turn, if any.
     fn waiting_ask(&self) -> Option<(usize, usize, &str, Ask)> {
         let t = self.conv.turns.len().checked_sub(1)?;
@@ -218,7 +218,7 @@ impl Gx {
         .or_else(|| self.last_reply())
     }
 
-    fn inbox_entry(&self, gx: Entity<Gx>, chat: Option<u64>) -> Entry {
+    fn inbox_entry(&self, kkode: Entity<Kkode>, chat: Option<u64>) -> Entry {
         let state = self.agent_state();
         let ask = self.waiting_ask();
         let turn = self.conv.turns.last();
@@ -242,7 +242,7 @@ impl Gx {
             .or_else(|| self.conv.turns.first().map(|t| t.prompt.clone()).filter(|p| !p.trim().is_empty()))
             .unwrap_or_else(|| "New conversation".into());
         Entry {
-            gx,
+            kkode,
             view: 0,
             chat,
             agent: self.conv.agent.label().to_string(),
@@ -256,7 +256,7 @@ impl Gx {
     }
 
     /// This view's conversations, including closed split panes.
-    pub(crate) fn inbox_entries(&self, me: &Entity<Gx>, view: u64, cx: &App) -> Vec<Entry> {
+    pub(crate) fn inbox_entries(&self, me: &Entity<Kkode>, view: u64, cx: &App) -> Vec<Entry> {
         let mut out = vec![self.inbox_entry(me.clone(), None)];
         for (id, chat) in &self.split_chats {
             if chat.read(cx).pane_kind == crate::chat::PaneKind::Agent {

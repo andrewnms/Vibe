@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Write the third-party license notices that ship inside every gx package.
+"""Write the third-party license notices that ship inside every kkode package.
 
 usage: packaging/notices.py OUTPUT_DIR
 
-Covers the crates gx links on this machine's platform (including the C code some
+Covers the crates kkode links on this machine's platform (including the C code some
 of them bundle), the file icons, Velopack's updater and Rust's standard library.
 Fails when a crate's license isn't in ALLOWED or has no text to include, so a new
 dependency can't ship unnoticed.
@@ -84,7 +84,7 @@ def options(expression):
 
 
 def linked_crates():
-    """Every crate gx links on this platform, without build and dev dependencies."""
+    """Every crate kkode links on this platform, without build and dev dependencies."""
     host = next(line.split()[1] for line in output_of("rustc", "-vV").splitlines() if line.startswith("host:"))
     metadata = json.loads(output_of("cargo", "metadata", "--format-version=1", "--locked", "--filter-platform", host))
     packages = {package["id"]: package for package in metadata["packages"]}
@@ -153,7 +153,7 @@ def crate_section(package, problems, shared):
     if package["source"]:
         lines.append(f"Source code: https://crates.io/api/v1/crates/{name}/{version}/download")
     else:
-        lines.append("Modified by gx.")
+        lines.append("Modified by kkode.")
     if any("MPL-2.0" in choice for choice in choices) and not any("MPL-2.0" not in choice for choice in choices):
         lines.append("Used unmodified. This crate's source code is available under the Mozilla Public License 2.0 at the address above.")
         if not package["source"]:
@@ -205,10 +205,10 @@ def write_notices(output):
 
     rule = "\n\n" + "=" * 78 + "\n\n"
     intro = (
-        f"Third-party software in gx ({host})\n\n"
-        "gx is licensed under the MIT License. It includes the\n"
+        f"Third-party software in kkode ({host})\n\n"
+        "kkode is licensed under the MIT License. It includes the\n"
         "software below, whose licenses apply to those components only. Where a component offers a choice that\n"
-        "includes MIT or Apache-2.0, gx uses it under that license. \"[text N]\" refers\n"
+        "includes MIT or Apache-2.0, kkode uses it under that license. \"[text N]\" refers\n"
         "to the numbered license texts at the end."
     )
     (output / NOTICES).write_text(intro + rule + rule.join(sections) + "\n", encoding="utf-8")

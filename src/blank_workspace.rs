@@ -1,5 +1,5 @@
 //! Persistent workspaces created without asking the user for a folder.
-//! ACP still needs a real cwd; gx's stdio MCP tools use that same directory.
+//! ACP still needs a real cwd; kkode's stdio MCP tools use that same directory.
 
 use std::{
     fs, io,
@@ -9,11 +9,11 @@ use std::{
 
 use serde_json::{Value, json};
 
-const NAME: &str = "gx-workspace";
+const NAME: &str = "kkode-workspace";
 pub const SERVE_FLAG: &str = "--workspace-mcp";
 
 fn base() -> Option<PathBuf> {
-    crate::platform::gx_dir().map(|dir| dir.join("workspaces"))
+    crate::platform::kkode_dir().map(|dir| dir.join("workspaces"))
 }
 
 pub fn create() -> io::Result<PathBuf> {
@@ -70,7 +70,7 @@ pub fn acp_server(root: &Path) -> Option<Value> {
 pub fn serve(root: &Path) -> io::Result<()> {
     if !is_managed(root) || !root.is_dir() || root.canonicalize()? != root {
         return Err(io::Error::other(
-            "Expected a gx-managed workspace directory",
+            "Expected a kkode-managed workspace directory",
         ));
     }
     let mut output = io::stdout().lock();
@@ -98,12 +98,12 @@ fn handle(root: &Path, msg: &Value) -> Option<Value> {
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": NAME, "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "The user started with No folder. Build in the Vibe-managed workspace that is already your cwd. Use workspace_info to find it and workspace_setup to create project directories. Use your normal coding tools to write files and install or run the project.",
+                "instructions": "The user started with No folder. Build in the kkode-managed workspace that is already your cwd. Use workspace_info to find it and workspace_setup to create project directories. Use your normal coding tools to write files and install or run the project.",
             })
         }
         "ping" => json!({}),
         "tools/list" => json!({"tools": [
-            {"name": "workspace_info", "description": "Find the persistent root of this No folder workspace. It is already the agent and Vibe tools' working directory.",
+            {"name": "workspace_info", "description": "Find the persistent root of this No folder workspace. It is already the agent and kkode tools' working directory.",
              "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
             {"name": "workspace_setup", "description": "Create the directory layout for the user's project inside this workspace. Existing directories are kept; this does not write files or run commands.",
              "inputSchema": {"type": "object", "properties": {"directories": {

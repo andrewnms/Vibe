@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build native Vibe packages into target/packages without installing the app."""
+"""Build native kkode packages into target/packages without installing the app."""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ import zipfile
 from notices import write_notices
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_ID = "dev.gx.app"
+APP_ID = "dev.kkode.app"
 
 
 def run(*args):
@@ -54,22 +54,22 @@ def mac_architectures(path):
 def report_size(app, arch):
     """Print what's in the finished app, and check its programs are for one kind of Mac."""
     want = {"arm64": "arm64", "x64": "x86_64"}[arch]
-    program = app / "Contents/MacOS/gx"
+    program = app / "Contents/MacOS/kkode"
     if mac_architectures(program) != [want]:
         raise SystemExit(f"{program.name} should only contain {want}, not {mac_architectures(program)}")
     files = [path for path in app.rglob("*") if path.is_file() and not path.is_symlink()]
     files.sort(key=lambda path: path.stat().st_size, reverse=True)
-    print(f"Vibe.app is {sum(path.stat().st_size for path in files) / 1e6:.1f} MB installed:")
+    print(f"kkode.app is {sum(path.stat().st_size for path in files) / 1e6:.1f} MB installed:")
     for path in files[:5]:
         print(f"  {path.stat().st_size / 1e6:5.1f} MB  {path.relative_to(app)}")
 
 
 def macos(binary, output, version, arch, legal, *, strip_symbols):
-    app = output / "Vibe.app"
+    app = output / "kkode.app"
     if app.exists():
         shutil.rmtree(app)
     contents = app / "Contents"
-    executable = contents / "MacOS/gx"
+    executable = contents / "MacOS/kkode"
     copy(binary, executable)
     if strip_symbols:
         run("xcrun", "strip", "-x", executable)
@@ -78,7 +78,7 @@ def macos(binary, output, version, arch, legal, *, strip_symbols):
     for path in legal:
         copy(path, resources / path.name)
     # Give each release a fresh resource path so macOS can refresh a cached icon.
-    icon = resources / f"Vibe-{version}.icns"
+    icon = resources / f"kkode-{version}.icns"
     with tempfile.TemporaryDirectory(suffix=".iconset", dir=output) as temp:
         iconset = Path(temp)
         for size in [16, 32, 128, 256, 512]:
@@ -87,8 +87,8 @@ def macos(binary, output, version, arch, legal, *, strip_symbols):
                 run("sips", "-z", size * scale, size * scale, ROOT / "packaging/icon-1024.png", "--out", iconset / f"icon_{size}x{size}{suffix}.png")
         run("iconutil", "-c", "icns", iconset, "-o", icon)
     info = {
-        "CFBundleName": "Vibe", "CFBundleDisplayName": "Vibe",
-        "CFBundleIdentifier": APP_ID, "CFBundleExecutable": "gx",
+        "CFBundleName": "kkode", "CFBundleDisplayName": "kkode",
+        "CFBundleIdentifier": APP_ID, "CFBundleExecutable": "kkode",
         "CFBundleIconFile": icon.name, "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": version, "CFBundleVersion": version,
         "LSMinimumSystemVersion": "13.0", "NSHighResolutionCapable": True,
@@ -97,26 +97,26 @@ def macos(binary, output, version, arch, legal, *, strip_symbols):
     with (contents / "Info.plist").open("wb") as file:
         plistlib.dump(info, file)
     # Developer ID signing (for notarized releases) when an identity is set; ad hoc otherwise.
-    identity = os.environ.get("GX_MACOS_SIGN_APP_IDENTITY")
+    identity = os.environ.get("KKODE_MACOS_SIGN_APP_IDENTITY")
     sign = ["codesign", "--force", "--sign", identity or "-"]
     if identity:
         sign += ["--options", "runtime", "--timestamp"]
-        if os.environ.get("GX_MACOS_KEYCHAIN"):
-            sign += ["--keychain", os.environ["GX_MACOS_KEYCHAIN"]]
+        if os.environ.get("KKODE_MACOS_KEYCHAIN"):
+            sign += ["--keychain", os.environ["KKODE_MACOS_KEYCHAIN"]]
     run(*sign, app)
     run("codesign", "--verify", "--deep", "--strict", app)
-    archive = output / f"gx-{version}-macos-{arch}.tar.gz"
+    archive = output / f"kkode-{version}-macos-{arch}.tar.gz"
     with tarfile.open(archive, "w:gz") as file:
-        file.add(app, arcname="Vibe.app")
+        file.add(app, arcname="kkode.app")
     report_size(app, arch)
-    dmg = output / f"gx-{version}-macos-{arch}.dmg"
+    dmg = output / f"kkode-{version}-macos-{arch}.dmg"
     build_dmg(app, dmg, icon, version)
     notarize_dmg(app, dmg)
     return [archive, dmg]
 
 
 def build_dmg(app, dmg, icon, version):
-    """The drag-to-install DMG: Vibe.app, an arrow, then an Applications link.
+    """The drag-to-install DMG: kkode.app, an arrow, then an Applications link.
 
     hdiutil alone makes a plain folder window; the layout lives in the volume's
     .DS_Store, which dmgbuild writes without scripting Finder (so it works in CI).
@@ -128,7 +128,7 @@ def build_dmg(app, dmg, icon, version):
     except ImportError:
         raise SystemExit("The macOS DMG needs dmgbuild: python3 -m pip install dmgbuild")
     dmg.unlink(missing_ok=True)
-    dmgbuild.build_dmg(str(dmg), f"Vibe {version} Installer", settings={
+    dmgbuild.build_dmg(str(dmg), f"kkode {version} Installer", settings={
         "files": [str(app)],
         "symlinks": {"Applications": "/Applications"},
         "format": "UDZO",
@@ -150,17 +150,17 @@ def build_dmg(app, dmg, icon, version):
 
 def notarize_dmg(app, dmg):
     """Sign, notarize and staple the DMG, and check Gatekeeper accepts its app."""
-    identity = os.environ.get("GX_MACOS_SIGN_APP_IDENTITY")
+    identity = os.environ.get("KKODE_MACOS_SIGN_APP_IDENTITY")
     if not identity:
         return
-    keychain = os.environ.get("GX_MACOS_KEYCHAIN")
+    keychain = os.environ.get("KKODE_MACOS_KEYCHAIN")
     sign = ["codesign", "--force", "--timestamp", "--sign", identity]
     if keychain:
         sign += ["--keychain", keychain]
     run(*sign, dmg)
-    profile = os.environ.get("GX_MACOS_NOTARY_PROFILE")
+    profile = os.environ.get("KKODE_MACOS_NOTARY_PROFILE")
     if not profile:
-        print("GX_MACOS_NOTARY_PROFILE is not set; the DMG is signed but not notarized")
+        print("KKODE_MACOS_NOTARY_PROFILE is not set; the DMG is signed but not notarized")
         return
     submit = ["xcrun", "notarytool", "submit", dmg, "--keychain-profile", profile, "--wait"]
     if keychain:
@@ -180,12 +180,12 @@ def linux(binary, output, version, arch, legal):
     packages = []
     with tempfile.TemporaryDirectory(dir=output) as temp:
         stage = Path(temp)
-        copy(binary, stage / "usr/bin/gx")
-        copy(ROOT / "packaging/dev.gx.app.desktop", stage / "usr/share/applications/dev.gx.app.desktop")
-        copy(ROOT / "packaging/icon-1024.png", stage / "usr/share/icons/hicolor/1024x1024/apps/dev.gx.app.png")
+        copy(binary, stage / "usr/bin/kkode")
+        copy(ROOT / "packaging/dev.kkode.app.desktop", stage / "usr/share/applications/dev.kkode.app.desktop")
+        copy(ROOT / "packaging/icon-1024.png", stage / "usr/share/icons/hicolor/1024x1024/apps/dev.kkode.app.png")
         for path in legal:
-            copy(path, stage / "usr/share/doc/gx" / path.name)
-        archive = output / f"gx-{version}-linux-{arch}.tar.gz"
+            copy(path, stage / "usr/share/doc/kkode" / path.name)
+        archive = output / f"kkode-{version}-linux-{arch}.tar.gz"
         with tarfile.open(archive, "w:gz") as file:
             file.add(stage / "usr", arcname="usr")
         # Generate an installable Debian/Ubuntu package when the native tool is available.
@@ -195,8 +195,8 @@ def linux(binary, output, version, arch, legal):
             control = stage / "DEBIAN/control"
             control.parent.mkdir()
             control.write_text(
-                f"Package: gx\nVersion: {version}\nArchitecture: {deb_arch}\n"
-                "Maintainer: gx\nSection: devel\nPriority: optional\n"
+                f"Package: kkode\nVersion: {version}\nArchitecture: {deb_arch}\n"
+                "Maintainer: kkode\nSection: devel\nPriority: optional\n"
                 "Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libwayland-client0, libvulkan1, fonts-dejavu-core\n"
                 "Recommends: git, xdg-utils, xdg-desktop-portal\n"
                 "Description: Native workspace for coding agents\n",
@@ -206,27 +206,27 @@ def linux(binary, output, version, arch, legal):
             with tempfile.TemporaryDirectory(dir=output) as scan_temp:
                 scan = Path(scan_temp)
                 (scan / "debian").mkdir()
-                (scan / "debian/control").write_text("Source: gx\n\nPackage: gx\nArchitecture: any\nDescription: Native workspace for coding agents\n", encoding="utf-8")
+                (scan / "debian/control").write_text("Source: kkode\n\nPackage: kkode\nArchitecture: any\nDescription: Native workspace for coding agents\n", encoding="utf-8")
                 dependencies = subprocess.check_output(
-                    ["dpkg-shlibdeps", "-O", str(stage / "usr/bin/gx")],
+                    ["dpkg-shlibdeps", "-O", str(stage / "usr/bin/kkode")],
                     cwd=scan, text=True,
                 )
             dynamic = next(line.split("=", 1)[1] for line in dependencies.splitlines() if line.startswith("shlibs:Depends="))
             content = control.read_text(encoding="utf-8")
             content = re.sub(r"^Depends: .+$", f"Depends: {dynamic}, libvulkan1, libwayland-client0, libxkbcommon-x11-0, fonts-dejavu-core", content, flags=re.MULTILINE)
             control.write_text(content, encoding="utf-8")
-            deb = output / f"gx-{version}-linux-{arch}.deb"
+            deb = output / f"kkode-{version}-linux-{arch}.deb"
             run("dpkg-deb", "--root-owner-group", "--build", stage, deb)
             packages.append(deb)
         return packages
 
 
 def windows(binary, output, version, arch, legal):
-    archive = output / f"gx-{version}-windows-{arch}.zip"
+    archive = output / f"kkode-{version}-windows-{arch}.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as file:
-        file.write(binary, "gx/gx.exe")
+        file.write(binary, "kkode/kkode.exe")
         for path in legal:
-            file.write(path, f"gx/{path.name}")
+            file.write(path, f"kkode/{path.name}")
     return [archive]
 
 
@@ -244,11 +244,11 @@ def main():
                 command.extend(["--config", 'profile.release.lto="fat"'])
         run(*command)
     metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version=1", "--locked"], cwd=ROOT))
-    package = next(package for package in metadata["packages"] if package["name"] == "gx")
+    package = next(package for package in metadata["packages"] if package["name"] == "kkode")
     target = Path(metadata["target_directory"])
     output = target / "packages"
     output.mkdir(parents=True, exist_ok=True)
-    binary = target / args.profile / ("gx.exe" if system == "Windows" else "gx")
+    binary = target / args.profile / ("kkode.exe" if system == "Windows" else "kkode")
     if not binary.is_file():
         raise SystemExit(f"Missing native binary: {binary}")
     machine = platform.machine().lower()

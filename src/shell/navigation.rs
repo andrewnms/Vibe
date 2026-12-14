@@ -29,9 +29,9 @@ impl History {
 impl Shell {
     pub(super) fn record_navigation(&mut self, cx: &mut Context<Self>) {
         let Some(view) = self.view(self.focused) else { return };
-        let gx = view.gx.read(cx);
-        let Some(tab) = gx.navigation_tab() else { return };
-        let location = Location { view: view.id, workspace: gx.workspace.clone(), tab };
+        let kkode = view.kkode.read(cx);
+        let Some(tab) = kkode.navigation_tab() else { return };
+        let location = Location { view: view.id, workspace: kkode.workspace.clone(), tab };
         let before = (self.navigation.entries.len(), self.navigation.current);
         self.navigation.record(location);
         if before != (self.navigation.entries.len(), self.navigation.current) { cx.notify(); }
@@ -45,10 +45,10 @@ impl Shell {
                 else if index + 1 < self.navigation.entries.len() { index + 1 } else { return };
             let location = self.navigation.entries[index].clone();
             let Some(view) = self.view(location.view) else { continue };
-            if view.gx.read(cx).workspace != location.workspace { continue; }
-            let gx = view.gx.clone();
+            if view.kkode.read(cx).workspace != location.workspace { continue; }
+            let kkode = view.kkode.clone();
             self.navigation.restoring = true;
-            let restored = gx.update(cx, |gx, cx| gx.restore_navigation_tab(&location.tab, cx));
+            let restored = kkode.update(cx, |kkode, cx| kkode.restore_navigation_tab(&location.tab, cx));
             if restored {
                 self.show(location.view, window, cx);
                 self.navigation.current = index;

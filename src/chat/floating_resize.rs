@@ -29,7 +29,7 @@ fn resized(rect: shell::Rect, edges: Edges, dx: f32, dy: f32, workspace: (f32, f
     shell::Rect { x: left, y: top, w: (right - left).max(1.), h: (bottom - top).max(1.) }
 }
 
-impl Gx {
+impl Kkode {
     pub(crate) fn move_floating_resize(&mut self, ev: &MouseMoveEvent, window: &Window) -> bool {
         let Some(drag) = self.floating_resize else { return false };
         if !ev.dragging() { self.floating_resize = None; return false; }

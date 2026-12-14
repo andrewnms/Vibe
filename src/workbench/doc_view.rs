@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Gx {
+impl Kkode {
     /// The file open in the main pane, in place of the conversation.
     pub fn render_doc(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let b = &self.bench;
@@ -241,7 +241,7 @@ impl Gx {
         let list = gpui::uniform_list(
             "doc-diff",
             count,
-            cx.processor(move |_: &mut Gx, range: std::ops::Range<usize>, _, cx| {
+            cx.processor(move |_: &mut Kkode, range: std::ops::Range<usize>, _, cx| {
                 range.filter_map(|i| rows.get(i).map(|row| {
                     let rendered = diff_row(row, &lang, width, content_width, offset);
                     let Some((turn, path, displayed)) = &revert else { return rendered };
@@ -317,8 +317,8 @@ impl Gx {
         let gutter = if self.editor_settings.line_numbers { 30. + lines.to_string().len() as f32 * 7.5 } else { 16. };
         let element = CodeElement {
             view: cx.entity(),
-            pick: |g: &Gx| &g.bench.file.code,
-            pick_mut: |g: &mut Gx| &mut g.bench.file.code,
+            pick: |g: &Kkode| &g.bench.file.code,
+            pick_mut: |g: &mut Kkode| &mut g.bench.file.code,
             takes_input: b.editing_code && self.palette.is_none(),
             caret_on: self.caret_on,
             caret: rgb(ACCENT).into(),
@@ -517,8 +517,8 @@ impl Gx {
                 selection: rgba(0x4a6cf733).into(),
                 placeholder_color: rgb(0xb0b0b5).into(),
                 chips: Vec::new(),
-                pick: if which == 0 { |g: &Gx| &g.bench.find } else { |g: &Gx| &g.bench.replace },
-                pick_mut: if which == 0 { |g: &mut Gx| &mut g.bench.find } else { |g: &mut Gx| &mut g.bench.replace },
+                pick: if which == 0 { |g: &Kkode| &g.bench.find } else { |g: &Kkode| &g.bench.replace },
+                pick_mut: if which == 0 { |g: &mut Kkode| &mut g.bench.find } else { |g: &mut Kkode| &mut g.bench.replace },
                 takes_input: editing && self.palette.is_none(),
             };
             div()

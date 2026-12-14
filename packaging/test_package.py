@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class WindowsIconTests(unittest.TestCase):
     def test_windows_icon_is_a_valid_multisize_ico(self):
-        data = (ROOT / "packaging/gx.ico").read_bytes()
+        data = (ROOT / "packaging/kkode.ico").read_bytes()
         reserved, kind, count = struct.unpack_from("<HHH", data)
         self.assertEqual((reserved, kind), (0, 1))
         self.assertGreater(count, 1)

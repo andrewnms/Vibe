@@ -2,7 +2,7 @@
 //! turn, so a turn's changes can be shown on their own and undone.
 //!
 //! Snapshots live in a "shadow" git repository under
-//! `~/.gx/checkpoints/<id>/`, with the workspace as its work tree. The
+//! `~/.kkode/checkpoints/<id>/`, with the workspace as its work tree. The
 //! project's own `.git` (if it has one) is never read or written: its
 //! branches, index and stashes stay exactly as they were. Because git reads
 //! the work tree's `.gitignore` files, ignored files (build output, secrets
@@ -25,7 +25,7 @@ use sha2::{Digest, Sha256};
 /// Never copied, even where the project's `.gitignore` forgets them: they're
 /// big, rebuilt from source, and undoing them only ever breaks a build.
 const EXCLUDES: &str = "\
-# Written by gx. Folders a checkpoint never copies, on top of .gitignore.
+# Written by kkode. Folders a checkpoint never copies, on top of .gitignore.
 node_modules/
 target/
 .venv/
@@ -89,19 +89,19 @@ impl Store {
     /// The store for `workspace`, created on first use. None where
     /// checkpoints would be unsafe or useless: no folder, the home folder or
     /// the filesystem root (copying those would take ages), or when turned
-    /// off with `GX_CHECKPOINTS=0`.
+    /// off with `KKODE_CHECKPOINTS=0`.
     pub fn for_workspace(workspace: &Path) -> Option<Self> {
-        if std::env::var_os("GX_CHECKPOINTS").is_some_and(|v| v == "0") {
+        if std::env::var_os("KKODE_CHECKPOINTS").is_some_and(|v| v == "0") {
             return None;
         }
         let workspace = workspace.canonicalize().ok()?;
-        let gx = crate::platform::gx_dir()?;
-        // A folder holding ~/.gx (home, /Users, /) is too big to copy, and
+        let kkode = crate::platform::kkode_dir()?;
+        // A folder holding ~/.kkode (home, /Users, /) is too big to copy, and
         // would copy the checkpoints themselves.
-        if !workspace.is_dir() || gx.starts_with(&workspace) {
+        if !workspace.is_dir() || kkode.starts_with(&workspace) {
             return None;
         }
-        let root = gx.join("checkpoints");
+        let root = kkode.join("checkpoints");
         Self::open(&root.join(id_for(&workspace)), &workspace).ok()
     }
 
@@ -119,13 +119,13 @@ impl Store {
                 ("core.quotePath", "false"),
                 ("core.fsmonitor", "false"),
                 ("gc.auto", "256"),
-                ("user.name", "gx"),
-                ("user.email", "gx@localhost"),
+                ("user.name", "kkode"),
+                ("user.email", "kkode@localhost"),
             ] {
                 store.git(&["config", key, value])?;
             }
-            // Which folder this is, for anyone looking around ~/.gx.
-            let _ = std::fs::write(git_dir.join("gx-workspace"), work_tree.to_string_lossy().as_bytes());
+            // Which folder this is, for anyone looking around ~/.kkode.
+            let _ = std::fs::write(git_dir.join("kkode-workspace"), work_tree.to_string_lossy().as_bytes());
         }
         let info = git_dir.join("info");
         std::fs::create_dir_all(&info).map_err(|e| e.to_string())?;
@@ -163,7 +163,7 @@ impl Store {
     /// Every checkpoint kept for `session`, by turn and side.
     pub fn list(&self, session: &str) -> Result<HashMap<(usize, Side), String>, String> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let prefix = format!("refs/gx/s/{}/", safe_session(session));
+        let prefix = format!("refs/kkode/s/{}/", safe_session(session));
         let out = self.git(&["for-each-ref", "--format=%(objectname) %(refname)", &prefix])?;
         Ok(out
             .lines()
@@ -319,7 +319,7 @@ fn lock_for(git_dir: &Path) -> Arc<Mutex<()>> {
     locks.entry(git_dir.to_path_buf()).or_default().clone()
 }
 
-/// A short, stable name for a workspace's folder under ~/.gx/checkpoints.
+/// A short, stable name for a workspace's folder under ~/.kkode/checkpoints.
 fn id_for(workspace: &Path) -> String {
     let hash = Sha256::digest(workspace.to_string_lossy().as_bytes());
     let name: String = workspace
@@ -336,7 +336,7 @@ fn safe_session(session: &str) -> String {
 }
 
 fn ref_name(session: &str, turn: usize, side: Side) -> String {
-    format!("refs/gx/s/{}/{turn}/{}", safe_session(session), side.name())
+    format!("refs/kkode/s/{}/{turn}/{}", safe_session(session), side.name())
 }
 
 fn remove_empty_parents(file: &Path, root: &Path) {
@@ -378,7 +378,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("gx-checkpoints-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kkode-checkpoints-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(read(&work, "a.txt").as_deref(), Some("a\n"));
         assert_eq!(git(&["rev-parse", "HEAD"]), head);
         assert_eq!(git(&["status", "--porcelain"]), "", "the project's index and tree match its HEAD");
-        assert_eq!(git(&["for-each-ref", "refs/gx"]), "");
+        assert_eq!(git(&["for-each-ref", "refs/kkode"]), "");
         let _ = std::fs::remove_dir_all(&base);
     }
 

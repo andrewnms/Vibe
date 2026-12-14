@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Gx {
+impl Kkode {
     pub(crate) fn set_floating_terminal_rect(&mut self, id: u64, rect: crate::shell::Rect) {
         if let Some(pane) = self.term.floating.iter_mut().find(|pane| pane.id == id && !pane.minimized) { pane.rect = rect; }
     }

@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Gx {
+impl Kkode {
     pub fn start_rename(&mut self, id: String, cx: &gpui::App) {
         let title = self.history_rows(cx).iter().find(|s| s.id == id).map(|s| s.title.clone()).or(self.conv.title.clone()).unwrap_or_default();
         self.dismiss_sidebar();

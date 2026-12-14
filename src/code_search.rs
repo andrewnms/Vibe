@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn workspace_search_finds_literal_and_regex_matches_at_unicode_offsets() {
-        let root = std::env::temp_dir().join(format!("gx-search-{:x}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("kkode-search-{:x}", rand::random::<u64>()));
         fs::create_dir_all(root.join("src")).unwrap();
         fs::create_dir_all(root.join("node_modules")).unwrap();
         let contents = "first line\r\n  café: render(a+b)\r\n";

@@ -7,11 +7,11 @@ use crate::{
     keymap::{self, Command},
     panels,
     theme::{px, rgb, rgba},
-    chat::Gx,
+    chat::Kkode,
     ui::{ACCENT, BODY, DANGER, FAINT, HOVER_BG, INK, MUTED, fade_in},
 };
 
-impl Gx {
+impl Kkode {
     pub fn open_shortcuts(&mut self) {
         self.settings = false;
         self.palette = None;
@@ -107,7 +107,7 @@ impl Gx {
         }
 
         let note = self.shortcut_note.clone().unwrap_or_else(|| {
-            "Click a shortcut to record a new one. ⌫ removes it, Esc cancels. Saved in ~/.gx/keybindings.json.".into()
+            "Click a shortcut to record a new one. ⌫ removes it, Esc cancels. Saved in ~/.kkode/keybindings.".into()
         });
         let warn = self.shortcut_note.as_ref().is_some_and(|n| n.contains("also used") || n.starts_with("Use "));
         let card = div()

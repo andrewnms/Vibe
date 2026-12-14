@@ -3,7 +3,7 @@
 use super::*;
 use crate::app_state::{sidebar_pinned, Sidebar};
 
-impl Gx {
+impl Kkode {
     pub fn set_zoom(&mut self, z: f32, cx: &mut Context<Self>) {
         theme::set_zoom(z);
         self.zoom = theme::zoom();
@@ -61,7 +61,7 @@ impl Gx {
     }
 }
 
-impl Gx {
+impl Kkode {
     pub fn open_settings(&mut self) {
         self.dismiss_file_menu();
         self.reels.release_focus();
@@ -72,7 +72,7 @@ impl Gx {
         self.palette = None;
     }
 
-    /// Open ~/.gx/mcp.json in the default text editor, starting it from a
+    /// Open ~/.kkode/mcp.json in the default text editor, starting it from a
     /// template the first time.
     pub fn edit_mcp(&mut self, cx: &mut Context<Self>) {
         let Some(path) = mcp::global_path() else { return };
@@ -87,7 +87,7 @@ impl Gx {
     }
 }
 
-impl Gx {
+impl Kkode {
     pub(super) fn set_builtin_terminal(&mut self, on: bool) {
         self.mcp_state.disabled.retain(|d| d != crate::chat::BUILTIN_TERMINAL);
         if !on {

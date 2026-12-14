@@ -58,7 +58,7 @@ impl Shell {
             .filter(|id| {
                 q.is_empty()
                     || self.view(*id).is_some_and(|v| {
-                        let g = v.gx.read(cx);
+                        let g = v.kkode.read(cx);
                         format!("{} {}", card_title(g), g.place).to_lowercase().contains(&q)
                     })
             })
@@ -197,7 +197,7 @@ impl Shell {
         }
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         let (from, _) = self.pane_rects(window).into_iter().find(|(_, r)| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)?;
-        if self.view(from)?.gx.read(cx).page_covered(cx) {
+        if self.view(from)?.kkode.read(cx).page_covered(cx) {
             return None;
         }
         let shown = self.shown_ids();
@@ -320,7 +320,7 @@ impl Shell {
     pub(super) fn cancel_cycler(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.cycler = None;
         if let Some(v) = self.view(self.focused) {
-            window.focus(&v.gx.read(cx).focus);
+            window.focus(&v.kkode.read(cx).focus);
         }
         cx.notify();
     }
@@ -412,7 +412,7 @@ impl Shell {
 
     /// One workspace: a picture of it, its badge, and its name below.
     pub(super) fn render_card(&self, v: &View, index: usize, picked: bool, closable: bool, cx: &mut Context<Self>) -> AnyElement {
-        let g = v.gx.read(cx);
+        let g = v.kkode.read(cx);
         let id = v.id;
         let title = card_title(g);
         // Its ⌘1…⌘9 key: where it sits in the order the workspaces were opened.
@@ -594,7 +594,7 @@ impl Shell {
 }
 
 /// A card's name: its conversation's title, else its first prompt.
-fn card_title(g: &Gx) -> String {
+fn card_title(g: &Kkode) -> String {
     let title = g
         .conv.title
         .clone()

@@ -1,6 +1,6 @@
-//! MCP servers gx hands to the agent, so every agent gets the same tools.
+//! MCP servers kkode hands to the agent, so every agent gets the same tools.
 //!
-//! Servers come from `~/.gx/mcp.json` (yours, on by default) and the
+//! Servers come from `~/.kkode/mcp.json` (yours, on by default) and the
 //! project's `.mcp.json` (off until you allow them, since a cloned repo
 //! shouldn't be able to run commands on its own). Both use the common
 //! `{"mcpServers": {name: {...}}}` format other apps use, so configs can be
@@ -120,11 +120,11 @@ impl State {
 }
 
 fn state_path() -> Option<PathBuf> {
-    crate::platform::gx_dir().map(|h| h.join("mcp-state.json"))
+    crate::platform::kkode_dir().map(|h| h.join("mcp-state.json"))
 }
 
 pub fn global_path() -> Option<PathBuf> {
-    crate::platform::gx_dir().map(|h| h.join("mcp.json"))
+    crate::platform::kkode_dir().map(|h| h.join("mcp.json"))
 }
 
 pub fn project_path(workspace: &Path) -> PathBuf {
@@ -320,8 +320,8 @@ mod tests {
     #[test]
     fn home_paths_expand() {
         let home = crate::platform::home_dir().unwrap().to_string_lossy().into_owned();
-        let notes = parse(r#"{"mcpServers": {"notes": {"command": "python3", "args": ["~/gx-extensions/notes/server.py"]}}}"#, Source::Global).unwrap().0;
-        assert!(matches!(&notes[0].spec, Spec::Stdio { args, .. } if args[0] == PathBuf::from(&home).join("gx-extensions/notes/server.py").to_string_lossy()));
+        let notes = parse(r#"{"mcpServers": {"notes": {"command": "python3", "args": ["~/kkode-extensions/notes/server.py"]}}}"#, Source::Global).unwrap().0;
+        assert!(matches!(&notes[0].spec, Spec::Stdio { args, .. } if args[0] == PathBuf::from(&home).join("kkode-extensions/notes/server.py").to_string_lossy()));
     }
 
     #[test]

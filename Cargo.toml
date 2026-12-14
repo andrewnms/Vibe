@@ -1,10 +1,9 @@
 [package]
-name = "gx"
+name = "kkode"
 version = "0.2.8"
 edition = "2024"
 license = "MIT"
 description = "One quiet window for coding agents: the conversation, its terminals and the files it touches."
-repository = "https://github.com/govijr/Vibe"
 publish = false
 
 [dependencies]

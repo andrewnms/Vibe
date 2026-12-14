@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Gx {
+impl Kkode {
     pub fn open_terminal(&mut self) {
         self.make_room(crate::docks::Tool::Terminal);
         self.term.open = true;

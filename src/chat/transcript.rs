@@ -46,7 +46,7 @@ mod link_tests {
     }
 }
 
-impl Gx {
+impl Kkode {
     // ---------- rendering: turn ----------
 
     pub(crate) fn render_turn(&self, t: usize, prompt_width: f32, canvas_height: f32, fit_height: f32, cx: &mut Context<Self>) -> AnyElement {
@@ -327,7 +327,7 @@ impl Gx {
 
     pub(crate) fn open_link_file(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
-        let open = |host: &mut Gx, cx: &mut Context<Gx>| {
+        let open = |host: &mut Kkode, cx: &mut Context<Kkode>| {
             let workspace = host.workspace.canonicalize().unwrap_or_else(|_| host.workspace.clone());
             let path = path.canonicalize().unwrap_or_else(|_| path.clone());
             let name = match path.strip_prefix(&workspace) {

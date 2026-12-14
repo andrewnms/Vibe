@@ -16,7 +16,7 @@ use gpui::{canvas, div, prelude::*, AnyElement, Bounds, Context, ElementId, KeyD
 use wry::{dpi, Rect, WebView};
 
 use crate::{
-    chat::Gx,
+    chat::Kkode,
     docks::Tool,
     theme::{px, rgb},
     ui::{ACCENT, BODY, HOVER_BG, INK, MUTED},
@@ -37,14 +37,14 @@ fn css_color(c: gpui::Rgba) -> String {
     format!("rgb({} {} {} / {:.3})", b(c.r), b(c.g), b(c.b), c.a)
 }
 
-/// Pass only Vibe's colors to the Reels presentation script.
+/// Pass only kkode's colors to the Reels presentation script.
 fn theme_script() -> String {
     let theme = serde_json::json!({
         "background": css_color(rgb(0xffffff)),
         "text": css_color(rgb(INK)),
         "dark": crate::theme::is_dark(),
     });
-    format!("window.__vibeReelsTheme={theme};window.dispatchEvent(new Event('vibe-reels-theme')); ")
+    format!("window.__kkodeReelsTheme={theme};window.dispatchEvent(new Event('kkode-reels-theme')); ")
 }
 
 #[derive(Default)]
@@ -60,9 +60,9 @@ pub struct Reels {
     error: Option<String>,
     /// The theme script the page last ran.
     theme: Option<String>,
-    /// The page took keyboard focus; set from the page, read by gx.
+    /// The page took keyboard focus; set from the page, read by kkode.
     clicked: Rc<Cell<bool>>,
-    /// Last development override (`GX_REELS_SCRIPT`) applied to the page.
+    /// Last development override (`KKODE_REELS_SCRIPT`) applied to the page.
     dev_script: Option<String>,
     dev_script_checked: Option<Instant>,
 }
@@ -103,7 +103,7 @@ impl Reels {
         }
     }
 
-    /// Give the page gx's current look, when it changed.
+    /// Give the page kkode's current look, when it changed.
     fn apply_theme(&mut self) {
         let Some(w) = &self.web else { return };
         let script = theme_script();
@@ -126,17 +126,17 @@ impl Reels {
         self.error = None;
     }
 
-    /// Note a click in the page and, in development, reapply `GX_REELS_SCRIPT`.
+    /// Note a click in the page and, in development, reapply `KKODE_REELS_SCRIPT`.
     pub fn drain(&mut self) -> bool {
         // Opt-in local development only. Never loads a remote script.
         if self.dev_script_checked.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
             self.dev_script_checked = Some(Instant::now());
-            if let (Some(w), Some(path)) = (&self.web, std::env::var_os("GX_REELS_SCRIPT")) {
+            if let (Some(w), Some(path)) = (&self.web, std::env::var_os("KKODE_REELS_SCRIPT")) {
                 if let Ok(script) = std::fs::read_to_string(path) {
                     // A fresh document loses the installed script even when
                     // it's not changed, so reapply it after a reload.
                     let changed = self.dev_script.as_deref() != Some(&script);
-                    let guarded = format!("if ({changed} || !window.__vibeReelsCleanup) {{\n{script}\n}}");
+                    let guarded = format!("if ({changed} || !window.__kkodeReelsCleanup) {{\n{script}\n}}");
                     if w.evaluate_script(&guarded).is_ok() {
                         self.dev_script = Some(script);
                     }
@@ -152,7 +152,7 @@ impl Reels {
     }
 
     /// Put the view where the panel's page area is, and hide it while
-    /// something gx draws needs to sit on top.
+    /// something kkode draws needs to sit on top.
     fn place(&mut self, bounds: Bounds<Pixels>, show: bool) {
         let Some(w) = &self.web else { return };
         if self.placed != Some(bounds) {
@@ -172,7 +172,7 @@ impl Reels {
         self.visible = false;
     }
 
-    /// Give the keyboard back to gx.
+    /// Give the keyboard back to kkode.
     pub fn release_focus(&mut self) {
         self.focused = false;
         if let Some(w) = &self.web {
@@ -181,7 +181,7 @@ impl Reels {
     }
 }
 
-impl Gx {
+impl Kkode {
     pub fn open_reels(&mut self) {
         self.reels.open = true;
         self.make_room(Tool::Reels);
@@ -198,7 +198,7 @@ impl Gx {
         self.palette.is_none() && !self.settings && self.tool_visible(Tool::Reels) && self.reels.focused && self.reels.web.is_some()
     }
 
-    /// Something gx draws that would sit over the page: the native view
+    /// Something kkode draws that would sit over the page: the native view
     /// would hide it, so the page steps aside while it shows.
     pub(crate) fn page_covered(&self, cx: &gpui::App) -> bool {
         self.covered
@@ -216,7 +216,7 @@ impl Gx {
             || cx.has_active_drag()
     }
 
-    /// ⌘ editing keys reach gx before the page's view; hand them back.
+    /// ⌘ editing keys reach kkode before the page's view; hand them back.
     /// Everything else goes to the view directly.
     pub fn reels_key_down(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if !self.reels_has_focus() {
@@ -313,7 +313,7 @@ impl Gx {
         let own_pane = self.pane_kind == crate::chat::PaneKind::Reels;
         let toolbar = (self.active_tool_tab() != Some(Tool::Reels) || own_pane).then(|| self.render_reels_toolbar(cx));
         // The page is a native view over this area; it steps aside for
-        // gx's own menus and cards, and while the error note shows.
+        // kkode's own menus and cards, and while the error note shows.
         let show = self.reels.error.is_none() && !self.page_covered(cx);
         let view = cx.entity();
         let surface = canvas(

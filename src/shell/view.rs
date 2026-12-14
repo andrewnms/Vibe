@@ -5,11 +5,11 @@ use super::*;
 impl Shell {
     /// Every conversation in the window: each workspace's own and the ones
     /// split off beside it.
-    pub(super) fn chats(&self, cx: &gpui::App) -> Vec<Entity<Gx>> {
+    pub(super) fn chats(&self, cx: &gpui::App) -> Vec<Entity<Kkode>> {
         let mut out = Vec::new();
         for v in &self.views {
-            out.push(v.gx.clone());
-            out.extend(v.gx.read(cx).split_chats.iter().map(|(_, c)| c.clone()));
+            out.push(v.kkode.clone());
+            out.extend(v.kkode.read(cx).split_chats.iter().map(|(_, c)| c.clone()));
         }
         out
     }
@@ -28,11 +28,11 @@ impl Shell {
             return false;
         }
         // Every conversation in the window, and the one with the keyboard.
-        let mut chats: Vec<Entity<Gx>> = Vec::new();
+        let mut chats: Vec<Entity<Kkode>> = Vec::new();
         let mut focused = None;
         for v in &self.views {
-            let g = v.gx.read(cx);
-            chats.push(v.gx.clone());
+            let g = v.kkode.read(cx);
+            chats.push(v.kkode.clone());
             for (id, c) in &g.split_chats {
                 chats.push(c.clone());
                 if v.id == self.focused && *id == g.chat_focus {
@@ -40,14 +40,14 @@ impl Shell {
                 }
             }
             if v.id == self.focused && focused.is_none() {
-                focused = Some(v.gx.clone());
+                focused = Some(v.kkode.clone());
             }
         }
         let Some(focused) = focused else { return false };
         if !chats.iter().any(|c| c.read(cx).sidebar) {
             return false;
         }
-        let others: Vec<Entity<Gx>> = chats.into_iter().filter(|c| c.entity_id() != focused.entity_id() && c.read(cx).sidebar).collect();
+        let others: Vec<Entity<Kkode>> = chats.into_iter().filter(|c| c.entity_id() != focused.entity_id() && c.read(cx).sidebar).collect();
         let scroll = others.first().map(|c| c.read(cx).history_scroll());
         for c in others {
             c.update(cx, |g, _| g.sidebar = false);
@@ -98,10 +98,10 @@ impl Render for Shell {
         let navigation_forward = self.navigation.current + 1 < self.navigation.entries.len();
         // Native web views would show through these, so they step aside.
         let settings_open = panes.iter().filter_map(|(id, _)| self.view(*id)).any(|view| {
-            let gx = view.gx.read(cx);
-            gx.settings || gx.split_chats.iter().any(|(id, child)| {
+            let kkode = view.kkode.read(cx);
+            kkode.settings || kkode.split_chats.iter().any(|(id, child)| {
                 let child = child.read(cx);
-                child.settings && (gx.chat_tree.contains(*id) || gx.floating_chats.iter().any(|f| f.id == *id && !f.minimized))
+                child.settings && (kkode.chat_tree.contains(*id) || kkode.floating_chats.iter().any(|f| f.id == *id && !f.minimized))
             })
         });
         let covered = self.switcher || self.cycler.is_some() || settings_open;
@@ -110,21 +110,21 @@ impl Render for Shell {
             let Some(v) = self.view(*id) else { continue };
             let focused = *id == self.focused;
             let (zoomed, multi) = (self.zoomed, self.shown_ids().len() > 1);
-            v.gx.update(cx, |gx, child_cx| {
-                let coverage_changed = gx.covered != covered;
-                gx.shown = true;
+            v.kkode.update(cx, |kkode, child_cx| {
+                let coverage_changed = kkode.covered != covered;
+                kkode.shown = true;
                 crate::wake::poke();
-                gx.pane = gpui::Bounds::new(gpui::point(gpx(r.x), gpx(r.y)), gpui::size(gpx(r.w), gpx(r.h)));
-                gx.pane_focused = focused || count == 1;
-                gx.navigation_back = navigation_back;
-                gx.navigation_forward = navigation_forward;
-                gx.pane_multi = multi;
-                gx.pane_zoomed = zoomed;
-                gx.inbox_count = attention;
-                gx.inbox_shown = inbox_shown;
-                gx.dock_left = inbox_dock;
-                gx.docked_w = left;
-                gx.covered = covered;
+                kkode.pane = gpui::Bounds::new(gpui::point(gpx(r.x), gpx(r.y)), gpui::size(gpx(r.w), gpx(r.h)));
+                kkode.pane_focused = focused || count == 1;
+                kkode.navigation_back = navigation_back;
+                kkode.navigation_forward = navigation_forward;
+                kkode.pane_multi = multi;
+                kkode.pane_zoomed = zoomed;
+                kkode.inbox_count = attention;
+                kkode.inbox_shown = inbox_shown;
+                kkode.dock_left = inbox_dock;
+                kkode.docked_w = left;
+                kkode.covered = covered;
                 if coverage_changed { child_cx.notify(); }
             });
             let id = *id;
@@ -141,16 +141,16 @@ impl Render for Shell {
                             this.set_focus(id, window, cx);
                         }
                     }))
-                    .child(v.gx.clone()),
+                    .child(v.kkode.clone()),
             );
         }
         // Views out of the layout stop drawing their web views.
         let shown: Vec<u64> = panes.iter().map(|p| p.0).collect();
         for v in &self.views {
-            if !shown.contains(&v.id) && v.gx.read(cx).shown {
-                v.gx.update(cx, |gx, _| {
-                    gx.shown = false;
-                    gx.reels.hide();
+            if !shown.contains(&v.id) && v.kkode.read(cx).shown {
+                v.kkode.update(cx, |kkode, _| {
+                    kkode.shown = false;
+                    kkode.reels.hide();
                 });
             }
         }

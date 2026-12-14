@@ -1,6 +1,6 @@
-# Vibe Host and the desktop
+# kkode Host and the desktop
 
-On macOS and Linux, the desktop auto-starts a private Vibe Host on its first workspace operation. The daemon uses same-user Unix sockets under `~/.gx/host` and opens no network listener.
+On macOS and Linux, the desktop auto-starts a private kkode Host on its first workspace operation. The daemon uses same-user Unix sockets under `~/.kkode/host` and opens no network listener.
 
 On its first connection, each desktop process asks the running host for its build. A host from a different build (after a reinstall or a rebuild) is asked to exit, and this build starts a fresh one. Any agent turns still running in the old host stop.
 

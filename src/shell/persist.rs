@@ -36,7 +36,7 @@ impl Shell {
         }
         let shown = self.shown_ids();
         for v in self.views.iter().filter(|v| !shown.contains(&v.id)) {
-            v.gx.update(cx, |gx, _| gx.shown = false);
+            v.kkode.update(cx, |kkode, _| kkode.shown = false);
         }
         self.set_focus(focused, window, cx);
         true
@@ -45,10 +45,10 @@ impl Shell {
     /// The window's workspaces as they are now.
     pub(super) fn snapshot(&self, cx: &gpui::App) -> Saved {
         // Views still asking for a folder have nothing to reopen.
-        let kept: Vec<&View> = self.views.iter().filter(|v| !matches!(v.gx.read(cx).conv.status, Status::NeedsFolder)).collect();
+        let kept: Vec<&View> = self.views.iter().filter(|v| !matches!(v.kkode.read(cx).conv.status, Status::NeedsFolder)).collect();
         let index = |id: u64| kept.iter().position(|v| v.id == id);
         Saved {
-            views: kept.iter().map(|v| v.gx.read(cx).saved_view(cx)).collect(),
+            views: kept.iter().map(|v| v.kkode.read(cx).saved_view(cx)).collect(),
             layout: SavedNode::from_node(&self.layout, &index),
             focused: index(self.focused).unwrap_or(0),
             zoomed: self.zoomed,
@@ -57,7 +57,7 @@ impl Shell {
     }
 
     /// Write the workspaces when they've changed: checked every couple of
-    /// seconds, and once more as gx quits.
+    /// seconds, and once more as kkode quits.
     pub(super) fn start_saving(&mut self, cx: &mut Context<Self>) {
         self.last_saved = Saved::load().map(|s| s.to_json()).unwrap_or_default();
         self._save_loop = Some(cx.spawn(async move |this, cx| loop {

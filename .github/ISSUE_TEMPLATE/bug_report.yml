@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Vibe doesn't work as expected
+description: Something in kkode doesn't work as expected
 labels: [bug]
 body:
   - type: textarea
@@ -21,8 +21,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Vibe version
-      description: From About Vibe
+      label: kkode version
+      description: The `version` in Cargo.toml
     validations:
       required: true
   - type: dropdown

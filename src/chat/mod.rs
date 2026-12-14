@@ -1,4 +1,4 @@
-//! One conversation with a coding agent: its state (`Gx`), how it talks
+//! One conversation with a coding agent: its state (`Kkode`), how it talks
 //! to the agent over ACP, and how it draws.
 
 mod agent;
@@ -111,7 +111,7 @@ pub(crate) use floating_resize::{FloatingPaneKind, FloatingResize};
 
 pub(crate) const EMPTY_CHAT: u64 = u64::MAX;
 
-pub(crate) struct Gx {
+pub(crate) struct Kkode {
     /// The conversation itself: the agent, its settings and the transcript.
     pub(crate) conv: engine::Conversation,
     pub(crate) workspace: PathBuf,
@@ -215,7 +215,7 @@ pub(crate) struct Gx {
     pub(crate) recording: Option<&'static str>,
     pub(crate) shortcut_note: Option<String>,
     pub(crate) confirm_delete: Option<String>,
-    /// Conversation names you've changed, by session id; kept in ~/.gx/titles.
+    /// Conversation names you've changed, by session id; kept in ~/.kkode/titles.
     pub(crate) titles: HashMap<String, String>,
     /// Conversations deleted here that the agent can't delete itself.
     pub(crate) hidden: Vec<String>,
@@ -239,9 +239,9 @@ pub(crate) struct Gx {
     pub(crate) pane_kind: PaneKind,
     /// Whether a split-off chat's pane runs up under its host's top bar.
     pub(crate) under_bar: bool,
-    pub(crate) host: Option<gpui::WeakEntity<Gx>>,
+    pub(crate) host: Option<gpui::WeakEntity<Kkode>>,
     /// Split-off conversations stay alive even when their panes are closed.
-    pub(crate) split_chats: Vec<(u64, gpui::Entity<Gx>)>,
+    pub(crate) split_chats: Vec<(u64, gpui::Entity<Kkode>)>,
     /// Visible panes in the Agent tab, including the workspace conversation (0).
     pub(crate) chat_tree: shell::Node,
     /// Temporarily expand one conversation without changing the split tree.
@@ -286,7 +286,7 @@ pub(crate) struct Gx {
     pub(crate) prompt_expanded: bool,
     pub(crate) caret_on: bool,
     pub(crate) caret_since: Instant,
-    /// Sent prompts, oldest first, kept across launches in ~/.gx/history.
+    /// Sent prompts, oldest first, kept across launches in ~/.kkode/history.
     pub(crate) history: Vec<String>,
     /// While browsing history with ↑/↓: how far back, and the draft to return to.
     pub(crate) history_pos: Option<usize>,

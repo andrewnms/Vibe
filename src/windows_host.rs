@@ -24,7 +24,7 @@ pub(crate) fn enable_native_caption(window: &Window) {
     };
     unsafe {
         if SetWindowSubclass(handle.hwnd.get() as HWND, Some(caption_proc), 1, 0) == 0 {
-            eprintln!("gx: couldn't install native caption handling");
+            eprintln!("kkode: couldn't install native caption handling");
         }
     }
 }
@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn native_caption_bypasses_client_handlers() {
         // A real HWND with a handler that swallows caption clicks, like a
-        // client-area GPUI handler. No GX login or graphics device is needed.
+        // client-area GPUI handler. No interactive login or graphics device is needed.
         let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
         unsafe {
             let hwnd = CreateWindowExW(

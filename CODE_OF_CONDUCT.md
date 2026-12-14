@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Vibe follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+kkode follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
 In short: be welcoming, be kind, and assume good intent. Harassment, personal attacks,
 discriminatory language and publishing other people's private information aren't

@@ -514,8 +514,8 @@ mod tests {
 mod routing {
     #[test]
     fn code_context_has_both_names() {
-        let k = gpui::KeyContext::parse("Gx Code").unwrap();
-        assert!(k.contains("Gx") && k.contains("Code"));
+        let k = gpui::KeyContext::parse("Kkode Code").unwrap();
+        assert!(k.contains("Kkode") && k.contains("Code"));
         let p = gpui::KeyBindingContextPredicate::parse("Code").unwrap();
         assert_eq!(p.depth_of(&[k]), Some(1));
     }

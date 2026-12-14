@@ -75,7 +75,7 @@ fn card_grid_rows() {
 
 #[test]
 fn monograms() {
-    assert_eq!(monogram("gx", Path::new("/a/gx")), "Gx");
+    assert_eq!(monogram("kkode", Path::new("/a/kkode")), "Kk");
     assert_eq!(monogram("my-app › task-1x", Path::new("/w/task-1x")), "MA");
     assert_eq!(monogram("", Path::new("/a/k&t")), "KT");
 }

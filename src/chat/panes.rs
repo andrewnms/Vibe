@@ -63,10 +63,10 @@ mod drag_tests {
     }
 }
 
-impl Gx {
+impl Kkode {
     /// The open pane already showing `kind`, if any. Editor kinds share the
     /// one editor pane.
-    fn existing_workspace_pane(&self, kind: &PaneKind, cx: &App) -> Option<(u64, gpui::Entity<Gx>)> {
+    fn existing_workspace_pane(&self, kind: &PaneKind, cx: &App) -> Option<(u64, gpui::Entity<Kkode>)> {
         let want = if kind.is_editor() { PaneKind::Editor } else { kind.clone() };
         self.split_chats.iter().find(|(_, pane)| pane.read(cx).pane_kind == want).map(|(id, pane)| (*id, pane.clone()))
     }
@@ -310,10 +310,10 @@ impl Gx {
     }
 }
 
-impl Gx {
+impl Kkode {
     /// Do something on the workspace this chat pane belongs to. False if
     /// this is the workspace itself.
-    pub(crate) fn on_host(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Gx, &mut Context<Gx>)) -> bool {
+    pub(crate) fn on_host(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Kkode, &mut Context<Kkode>)) -> bool {
         let Some(h) = self.host.as_ref().and_then(|w| w.upgrade()) else { return false };
         h.update(cx, |h, cx| {
             f(h, cx);
@@ -323,7 +323,7 @@ impl Gx {
     }
 
     /// Do something on the chat pane with the keyboard, when it's a split-off one.
-    pub(crate) fn on_focused_chat(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Gx, &mut Context<Gx>)) -> bool {
+    pub(crate) fn on_focused_chat(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Kkode, &mut Context<Kkode>)) -> bool {
         let Some((_, g)) = self.split_chats.iter().find(|(id, _)| *id == self.chat_focus) else { return false };
         g.update(cx, |g, cx| {
             f(g, cx);
@@ -388,7 +388,7 @@ impl Gx {
         }
         let chat = cx.new(|cx| {
             let defer_agent = saved.is_some();
-            let mut g = Gx::new_restored_pane(path, saved, kind, defer_agent, window, cx);
+            let mut g = Kkode::new_restored_pane(path, saved, kind, defer_agent, window, cx);
             g.chat_only = true;
             g.shown = false;
             g.host = Some(host);
@@ -524,7 +524,7 @@ impl Gx {
     pub(crate) fn agent_stand_in(&mut self, leaves: &mut Vec<(u64, shell::Rect)>, z: f32, cx: &mut Context<Self>) -> Option<(u64, shell::Rect)> {
         let agent_on_screen = leaves.iter().any(|(id, _)| *id == 0)
             || self.floating_chats.iter().any(|f| f.id == 0 && !f.minimized);
-        let empty_editor = |pane: &Gx| pane.pane_kind == PaneKind::Editor && pane.bench.doc.is_none() && pane.active_tool_tab().is_none();
+        let empty_editor = |pane: &Kkode| pane.pane_kind == PaneKind::Editor && pane.bench.doc.is_none() && pane.active_tool_tab().is_none();
         let found = (!agent_on_screen).then(|| leaves.iter().enumerate().find_map(|(ix, (id, r))| {
             let (_, pane) = self.split_chats.iter().find(|(pane_id, _)| pane_id == id)?;
             let pane = pane.read(cx);
@@ -646,7 +646,7 @@ impl Gx {
             })))
             .child(self.topbar_icon("chat-search", "icons/search.svg", false, false).on_click(cx.listener(|this, _, window, cx| {
                 cx.emit(shell::ShellEvent::CloseInbox);
-                let mut open = |g: &mut Gx, cx: &mut Context<Gx>| {
+                let mut open = |g: &mut Kkode, cx: &mut Context<Kkode>| {
                     g.dismiss_sidebar();
                     window.focus(&g.focus);
                     g.open_search_palette(cx);
@@ -658,7 +658,7 @@ impl Gx {
             })))
             .child(self.topbar_icon("chat-new", "icons/new-chat.svg", false, false).on_click(cx.listener(|this, _, _, cx| {
                 cx.emit(shell::ShellEvent::CloseInbox);
-                let new = |g: &mut Gx, _: &mut Context<Gx>| {
+                let new = |g: &mut Kkode, _: &mut Context<Kkode>| {
                     g.dismiss_sidebar();
                     if g.busy() {
                         g.show_flash(g.wait_message());

@@ -431,7 +431,7 @@ pub(super) fn to_hsla(c: alacritty_terminal::vte::ansi::Rgb) -> Hsla {
     gpui::rgb((c.r as u32) << 16 | (c.g as u32) << 8 | c.b as u32).into()
 }
 
-/// The 256-colour palette: 16 ANSI colours tuned for gx's light and dark
+/// The 256-colour palette: 16 ANSI colours tuned for kkode's light and dark
 /// pages, then the standard 6×6×6 cube and grey ramp.
 pub(super) fn palette(i: usize) -> alacritty_terminal::vte::ansi::Rgb {
     const LIGHT: [u32; 16] = [
