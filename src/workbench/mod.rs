@@ -6,7 +6,7 @@ mod diff;
 mod doc_view;
 mod find;
 pub(crate) mod fs;
-pub(crate) mod git;
+mod git;
 mod panel;
 mod tabs;
 pub(crate) use tabs::NavigationTab;

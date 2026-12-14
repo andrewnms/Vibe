@@ -6,8 +6,7 @@ use super::*;
 use crate::access::{self, Access};
 
 impl Gx {
-    /// Where the project default is kept: a task's worktree shares its
-    /// project's.
+    /// Where the project default is kept: a worktree shares its project's.
     fn access_project(&self) -> String {
         crate::shell::project_of(&self.workspace).to_string_lossy().into_owned()
     }

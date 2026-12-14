@@ -24,16 +24,7 @@ impl Shell {
             alert_serial: 0,
             folder_actions: None,
             projects: load_projects(),
-            tasks: HashMap::new(),
-            external_worktrees: Vec::new(),
-            worktree_scan: 0,
-            worktree_loading: false,
-            external_loading: false,
-            branches: HashMap::new(),
-            confirm_remove: None,
-            working: None,
             error: None,
-            notice: None,
             focus: cx.focus_handle(),
             recent: Vec::new(),
             cycler: None,
@@ -68,7 +59,6 @@ impl Shell {
             shell.recent = vec![id];
         }
         shell.record_navigation(cx);
-        // Branch worktrees from the last launch that nothing came back in.
         let real_folder = workspace.is_dir() && workspace != Path::new("/");
         if restored {
             // A folder named on the command line opens beside what came back.
@@ -96,7 +86,6 @@ impl Shell {
         // GX_SPLIT=row|column opens a second pane.
         if std::env::var("GX_SHOW").as_deref() == Ok("switcher") {
             shell.switcher = true;
-            shell.refresh_tasks(cx);
         }
         if std::env::var("GX_SHOW").as_deref() == Ok("inbox") {
             shell.inbox = Some(Default::default());
@@ -262,7 +251,6 @@ impl Shell {
             self.zoomed = self.zoomed && self.shown_ids().len() > 1;
         }
         self.switcher = false;
-        self.confirm_remove = None;
         self.set_focus(id, window, cx);
     }
 
@@ -422,10 +410,7 @@ impl Shell {
         self.projects = load_projects();
         self.projects.retain(|project| project != path);
         save_state("projects", &serde_json::to_string(&self.projects).unwrap_or_default());
-        self.branches.remove(path);
-        self.tasks.remove(path);
         self.folder_actions = None;
-        self.confirm_remove = None;
         cx.notify();
     }
 
@@ -438,11 +423,28 @@ impl Shell {
         self.inbox = None;
         self.projects = load_projects();
         self.folder_actions = None;
-        self.confirm_remove = None;
         self.error = None;
-        self.notice = None;
-        self.refresh_tasks(cx);
         window.focus(&self.focus);
         cx.notify();
+    }
+
+    pub(super) fn close_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.switcher = false;
+        if let Some(v) = self.view(self.focused) {
+            window.focus(&v.gx.read(cx).focus);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn choose_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Open".into()) });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = rx.await {
+                if let Some(path) = paths.into_iter().next() {
+                    this.update_in(cx, |this, window, cx| this.open_local_project(this.focused, path, window, cx)).ok();
+                }
+            }
+        })
+        .detach();
     }
 }

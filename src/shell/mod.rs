@@ -1,13 +1,6 @@
-//! Projects and parallel tasks.
-//!
 //! The window's root view. It holds a `Gx` per open conversation, each with
 //! its own agent, folder and terminals; those in a pane are
 //! drawn, and the rest keep working out of sight.
-//!
-//! A task is a git worktree of a project on its own `gx/…` branch, under
-//! ~/.gx/worktrees, so several agents can change the same project at once
-//! without stepping on each other. When a task is done, Merge brings its
-//! branch into the project's checkout; Remove deletes the worktree.
 //!
 //! ⌃Tab or ⌘R shows the open workspaces as cards, most recently used first,
 //! the way a browser shows its tabs. They stay up once the keys are let go:
@@ -25,16 +18,13 @@
 
 mod agent_inbox;
 mod cycler;
-mod git;
 mod helpers;
 mod motion;
 mod persist;
-mod projects;
 mod switcher_view;
 mod view;
 mod workspaces;
 mod navigation;
-mod external_worktrees;
 
 #[cfg(test)]
 mod tests;
@@ -42,7 +32,6 @@ mod tests;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use gpui::{
@@ -59,12 +48,9 @@ use crate::{
     ui::{ACCENT, BODY, DANGER, FAINT, HOVER_BG, INK, MUTED, line_icon, menu_row},
 };
 
-use git::*;
-pub(crate) use git::{create_worktree, project_of};
 use helpers::*;
 pub(crate) use motion::LayoutMotion;
-use external_worktrees::{ExternalWorktree, WorktreeSource};
-pub(crate) use helpers::place_label;
+pub(crate) use helpers::{place_label, project_of};
 
 /// What a `Gx` asks of the window around it.
 pub enum ShellEvent {
@@ -120,29 +106,6 @@ struct View {
     _subs: Vec<Subscription>,
     /// What it last looked like on screen, for its ⌃Tab card.
     snapshot: Option<std::sync::Arc<gpui::RenderImage>>,
-}
-
-/// A worktree of a project: a checkout of its own, on its own `gx/…` branch.
-#[derive(Clone, Default)]
-struct Worktree {
-    path: PathBuf,
-    branch: String,
-    /// The branch it was made from, which Apply merges it into.
-    base: Option<String>,
-    /// Files changed in the worktree but not committed.
-    uncommitted: usize,
-    /// Commits on its branch that `base` doesn't have yet.
-    unapplied: usize,
-}
-
-impl Worktree {
-    fn managed(&self) -> bool {
-        worktrees_root().is_some_and(|root| self.path.starts_with(root.canonicalize().unwrap_or(root)))
-    }
-
-    fn has_work(&self) -> bool {
-        self.uncommitted > 0 || self.unapplied > 0
-    }
 }
 
 /// The window's panes: a binary tree of splits whose leaves are views.
@@ -378,21 +341,8 @@ pub struct Shell {
     folder_actions: Option<PathBuf>,
     /// Projects opened before, most recent first; kept in ~/.gx/projects.
     projects: Vec<PathBuf>,
-    /// Each git project's task worktrees, read when the switcher opens.
-    tasks: HashMap<PathBuf, Vec<Worktree>>,
-    external_worktrees: Vec<ExternalWorktree>,
-    worktree_scan: u64,
-    worktree_loading: bool,
-    external_loading: bool,
-    /// Each git project's current branch.
-    branches: HashMap<PathBuf, String>,
-    /// A task whose Remove was clicked once and waits for the second click.
-    confirm_remove: Option<PathBuf>,
-    /// A git operation in progress, shown in the switcher.
-    working: Option<String>,
+    /// What last went wrong, shown in the switcher.
     error: Option<String>,
-    /// The result of the last git operation, when it went well.
-    notice: Option<String>,
     /// Holds the keyboard while the switcher is open, so Escape closes it
     /// rather than reaching the conversation behind (where it would stop
     /// the agent).

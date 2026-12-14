@@ -115,7 +115,7 @@ pub(crate) struct Gx {
     /// The conversation itself: the agent, its settings and the transcript.
     pub(crate) conv: engine::Conversation,
     pub(crate) workspace: PathBuf,
-    /// What the title shows for this folder: "project" or "project › task".
+    /// What the title shows for this folder: "project" or "project › worktree".
     pub(crate) place: String,
     /// Whether this is the project or task in front; the others keep
     /// working out of sight.

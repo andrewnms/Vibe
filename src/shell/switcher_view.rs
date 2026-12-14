@@ -1,16 +1,12 @@
-//! Drawing the workspace switcher: folders and task rows.
+//! Drawing the workspace switcher: open workspaces and folders.
 
 use super::*;
 
 impl Shell {
     pub(super) fn render_switcher(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let active_path = self.view(self.focused).map(|view| &view.path);
-        let active_project = active_path.and_then(|path| {
-            self.tasks.iter().find(|(_, tasks)| tasks.iter().any(|task| task.path == *path))
-                .map(|(project, _)| project)
-        });
         let mut folders = self.projects.clone();
-        if let Some(index) = folders.iter().position(|path| Some(path) == active_project.or(active_path)) {
+        if let Some(index) = folders.iter().position(|path| Some(path) == active_path) {
             folders[..=index].rotate_right(1);
         }
         let max_list_height = (window.viewport_size().height - px(132.)).max(px(60.)).min(px(400.));
@@ -19,7 +15,7 @@ impl Shell {
 
         // The open workspaces.
         let views: Vec<_> = self.views.iter().collect();
-        let active_saved = active_project.or(active_path).is_some_and(|path| folders.contains(path));
+        let active_saved = active_path.is_some_and(|path| folders.contains(path));
         if !views.is_empty() && (views.len() > 1 || !active_saved) {
             list = list.child(switcher_label("Open workspaces"));
             for v in views {
@@ -82,72 +78,7 @@ impl Shell {
             list = list.child(self.render_folder_row(index, path, active_path == Some(path), cx));
         }
 
-        let external = |wt: &Worktree| self.external_worktrees.iter().any(|w| w.tree.path == wt.path);
-        if folders.iter().any(|path| self.tasks.get(path).is_some_and(|tasks| tasks.iter().any(|wt| !external(wt)))) {
-            list = list.child(switcher_label("Worktrees").mt_2());
-            for (pi, project) in folders.iter().enumerate() {
-                for (ti, wt) in self.tasks.get(project).into_iter().flatten().enumerate() {
-                    if external(wt) { continue; }
-                    let detail = if wt.uncommitted > 0 {
-                        format!("{} changed file{}", wt.uncommitted, plural(wt.uncommitted))
-                    } else if wt.unapplied > 0 {
-                        format!("{} unapplied commit{}", wt.unapplied, plural(wt.unapplied))
-                    } else {
-                        "Up to date".into()
-                    };
-                    list = list.child(self.render_worktree_row(
-                        ElementId::Name(format!("task-{pi}-{ti}").into()),
-                        project,
-                        wt,
-                        detail,
-                        active_path == Some(&wt.path),
-                        cx,
-                    ));
-                }
-            }
-        }
-
-        for source in [WorktreeSource::Codex, WorktreeSource::Claude] {
-            let entries: Vec<_> = self.external_worktrees.iter().filter(|w| w.source == source).collect();
-            if entries.is_empty() { continue; }
-            list = list.child(switcher_label(source.label()).mt_2());
-            for (index, entry) in entries.into_iter().enumerate() {
-                let path = entry.tree.path.clone();
-                let name = if source == WorktreeSource::Codex {
-                    format!("{}/{}", path.parent().map(folder_name).unwrap_or_default(), folder_name(&path))
-                } else { folder_name(&path) };
-                let title = format!("{} › {name}", folder_name(&entry.project));
-                let branch = if entry.tree.branch == "detached" { "Detached HEAD" } else { &entry.tree.branch };
-                list = list.child(menu_row(ElementId::Name(format!("external-{source:?}-{index}").into()), active_path == Some(&path))
-                    .flex().items_center().gap_2p5()
-                    .child(line_icon("icons/branch.svg", MUTED))
-                    .child(div().flex_1().min_w_0().flex().flex_col()
-                        .child(div().text_color(rgb(INK)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
-                        .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(branch.to_string()))
-                        .child(div().text_size(px(10.)).text_color(rgb(FAINT)).overflow_hidden().whitespace_nowrap().text_ellipsis()
-                            .child(path.to_string_lossy().to_string())))
-                    .child(div().flex_none().text_size(px(11.)).text_color(rgb(ACCENT)).child("Open"))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if path.is_dir() {
-                            this.activate_path(path.clone(), window, cx);
-                        } else {
-                            this.error = Some("This worktree no longer exists.".into());
-                            this.refresh_tasks(cx);
-                            cx.notify();
-                        }
-                    })));
-            }
-        }
-        if self.external_loading {
-            list = list.child(div().px_2().py_1().text_size(px(11.)).text_color(rgb(MUTED)).child("Looking for Codex and Claude worktrees…"));
-        }
-
-        let status = self
-            .working
-            .clone()
-            .map(|w| (w, MUTED))
-            .or_else(|| self.error.clone().map(|e| (e, DANGER)))
-            .or_else(|| self.notice.clone().map(|n| (n, BODY)));
+        let status = self.error.clone().map(|e| (e, DANGER));
         let footer = div()
             .flex()
             .flex_col()
@@ -243,10 +174,6 @@ impl Shell {
             .child(icon)
             .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
                 .text_color(rgb(INK)).child(folder_name(path)))
-            .when_some(self.branches.get(path), |row, branch| {
-                row.child(div().max_w(px(100.)).overflow_hidden().whitespace_nowrap().text_ellipsis()
-                    .text_size(px(11.)).text_color(rgb(MUTED)).child(branch.clone()))
-            })
             .child(
                 small_button(ElementId::NamedInteger("folder-actions".into(), index as u64), "⋯", MUTED)
                     .flex_none()
@@ -257,7 +184,6 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.folder_actions = (!expanded).then(|| actions_path.clone());
-                        this.confirm_remove = None;
                         cx.notify();
                     })),
             )
@@ -265,106 +191,16 @@ impl Shell {
         let mut entry = div().flex().flex_col().child(row);
         if expanded {
             let chat_path = path.to_path_buf();
-            let worktree_path = chat_path.clone();
             let remove_path = chat_path.clone();
             entry = entry.child(
                 div().flex().items_center().gap_1().px_2().pb_1().flex_wrap()
                     .child(small_button("folder-new-chat".into(), "New chat", BODY).on_click(cx.listener(
-                        move |this, _, window, cx| this.new_chat(chat_path.clone(), false, window, cx),
+                        move |this, _, window, cx| this.new_workspace(chat_path.clone(), window, cx),
                     )))
-                    .when(self.branches.contains_key(path), |actions| {
-                        actions.child(small_button("folder-new-worktree".into(), "New worktree", BODY)
-                            .on_click(cx.listener(move |this, _, window, cx| this.new_chat(worktree_path.clone(), true, window, cx))))
-                    })
                     .child(small_button("folder-forget".into(), "Remove from list", MUTED)
                         .on_click(cx.listener(move |this, _, _, cx| this.forget_folder(&remove_path, cx)))),
             );
         }
         entry
-    }
-
-    pub(super) fn render_worktree_row(
-        &self,
-        id: ElementId,
-        project: &Path,
-        wt: &Worktree,
-        detail: String,
-        current: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let path = wt.path.clone();
-        let views: Vec<&Gx> = self.views.iter().filter(|v| v.path == path).map(|v| v.gx.read(cx)).collect();
-        let busy = views.iter().any(|g| g.busy());
-        let title = views.iter().find_map(|g| g.conv.title.clone()).unwrap_or_else(|| {
-            if wt.branch.starts_with("gx/task-") {
-                "New chat".into()
-            } else {
-                wt.branch.trim_start_matches("gx/").replace('-', " ")
-            }
-        });
-        let detail = format!("{} · {detail}", folder_name(project));
-        let detail = if busy { format!("Working · {detail}") } else { detail };
-        let group: SharedString = format!("place-{}", path.display()).into();
-        let mut row = menu_row(id.clone(), current)
-            .group(group.clone())
-            .flex()
-            .items_center()
-            .gap_2p5()
-            .child(crate::ui::line_icon("icons/branch.svg", if busy { ACCENT } else { MUTED }))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(div().text_color(rgb(INK)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .text_color(rgb(MUTED))
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(detail),
-                    ),
-            );
-        let confirming = self.confirm_remove.as_ref() == Some(&wt.path);
-        // Worktrees owned by other apps are Open targets. GX's apply/discard
-        // actions remain scoped to the task checkouts GX creates itself.
-        if !wt.managed() {
-            return row.on_click(cx.listener(move |this, _, window, cx| this.activate_path(path.clone(), window, cx)))
-                .into_any_element();
-        }
-        let into = wt.base.clone().or_else(|| self.branches.get(project).cloned()).unwrap_or_else(|| "project".into());
-        // What Discard would lose, said on the second click.
-        let discard = match (confirming, wt.uncommitted, wt.unapplied) {
-            (false, 0, 0) => "Clear".to_string(),
-            (false, ..) => "Discard".to_string(),
-            (true, 0, 0) => "Clear?".to_string(),
-            (true, 0, n) => format!("Discard {n} unapplied commit{}?", plural(n)),
-            (true, n, _) => format!("Discard {n} changed file{}?", plural(n)),
-        };
-        let (p1, w1, p2, w2) = (project.to_path_buf(), wt.clone(), project.to_path_buf(), wt.clone());
-        let mut buttons = div().flex().gap_0p5().when(!confirming, |d| d.opacity(0.).group_hover(group, |s| s.opacity(1.)));
-        if wt.has_work() && !confirming {
-            buttons = buttons.child(
-                small_button(ElementId::Name(format!("{id:?}-apply").into()), &format!("Apply to {into}"), ACCENT).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.merge_task(p1.clone(), w1.clone(), cx);
-                    },
-                )),
-            );
-        }
-        buttons = buttons.child(
-            small_button(ElementId::Name(format!("{id:?}-discard").into()), &discard, if confirming && wt.has_work() { DANGER } else { MUTED })
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.remove_task(p2.clone(), w2.clone(), window, cx);
-                })),
-        );
-        row = row.child(buttons);
-        row.on_click(cx.listener(move |this, _, window, cx| this.activate_path(path.clone(), window, cx)))
-            .into_any_element()
     }
 }

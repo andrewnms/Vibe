@@ -40,12 +40,6 @@ pub(crate) enum Request {
         root: PathBuf,
         change: FileChange,
     },
-    Git {
-        root: PathBuf,
-        args: Vec<String>,
-        #[serde(default)]
-        env: Vec<(String, PathBuf)>,
-    },
 }
 
 #[cfg(not(test))]
@@ -70,28 +64,6 @@ pub(crate) fn call(request: Request, input: &[u8], timeout: Duration) -> io::Res
     let mut bytes = vec![0; size as usize];
     reader.read_exact(&mut bytes)?;
     Ok(bytes)
-}
-
-#[cfg(not(test))]
-pub(crate) fn git(
-    root: &std::path::Path,
-    args: &[&str],
-    env: &[(&str, &std::path::Path)],
-) -> Result<String, String> {
-    call(
-        Request::Git {
-            root: root.to_owned(),
-            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
-            env: env
-                .iter()
-                .map(|(key, path)| ((*key).to_owned(), (*path).to_owned()))
-                .collect(),
-        },
-        &[],
-        Duration::from_secs(60),
-    )
-    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-    .map_err(|error| error.to_string())
 }
 
 pub(super) fn serve(
@@ -154,10 +126,6 @@ fn operate(mut reader: BufReader<UnixStream>, request: Request) -> Result<Vec<u8
             let _edit = EDITS.lock().unwrap();
             crate::workbench::fs::Directory { path: root }.change_local(&change)?;
             Ok(Vec::new())
-        }
-        Request::Git { root, args, env } => {
-            let args = args.iter().map(String::as_str).collect::<Vec<_>>();
-            crate::workbench::git::git_local_with_env(&root, &args, &env).map(String::into_bytes)
         }
     }
 }

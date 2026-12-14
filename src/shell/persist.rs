@@ -7,7 +7,7 @@ impl Shell {
     pub(super) fn restore(&mut self, saved: Saved, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let mut ids: Vec<Option<u64>> = Vec::new();
         for v in &saved.views {
-            // A folder that's gone (a removed task, say) stays closed.
+            // A folder that's gone (a removed worktree, say) stays closed.
             if !v.path.is_dir() || v.path == Path::new("/") {
                 ids.push(None);
                 continue;

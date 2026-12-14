@@ -1,23 +1,6 @@
-//! Git, run as the `git` command: the host's git calls and reading diffs.
+//! Reading git's unified diff format, and moving files to the Trash.
 
 use super::*;
-
-pub(crate) fn git_local_with_env(path: &Path, args: &[&str], env: &[(String, PathBuf)]) -> Result<String, String> {
-    let out = crate::platform::background_command("git")
-        .args(args)
-        .current_dir(path)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .envs(env.iter().map(|(key, value)| (key, value)))
-        .output()
-        .map_err(|e| format!("Couldn't run git: {e}"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        Err(if err.is_empty() { "git failed".into() } else { err })
-    }
-}
 
 pub(crate) fn parse_diff(text: &str) -> Vec<DiffLine> {
     let mut out = Vec::new();

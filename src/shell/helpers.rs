@@ -1,4 +1,4 @@
-//! Small helpers: inbox icons, project lists, labels, cards and hashes.
+//! Small helpers: inbox icons, project lists, labels and cards.
 
 use super::*;
 
@@ -139,9 +139,9 @@ pub(super) fn card_preview(g: &Gx) -> AnyElement {
 }
 
 /// One or two letters for a workspace's badge, from its project's name
-/// (the title's "project › task" or "host · folder"): "gx" → "Gx", "my-app" → "MA".
+/// (the title's "project › worktree"): "gx" → "Gx", "my-app" → "MA".
 pub(super) fn monogram(place: &str, path: &Path) -> String {
-    let name = place.split(" › ").next().map(|s| s.rsplit(" · ").next().unwrap_or(s)).filter(|s| !s.is_empty());
+    let name = place.split(" › ").next().filter(|s| !s.is_empty());
     let name = name.map(str::to_string).unwrap_or_else(|| folder_name(path));
     let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     let letters: String = match words.as_slice() {
@@ -158,15 +158,30 @@ pub(super) fn monogram(place: &str, path: &Path) -> String {
     out
 }
 
-pub(super) fn plural(n: usize) -> &'static str {
-    if n == 1 { "" } else { "s" }
-}
-
 pub(super) fn folder_name(p: &Path) -> String {
     p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string_lossy().into_owned())
 }
 
-/// What the title bar shows for a folder: "project" or "project › task".
+/// The project a folder belongs to: for a git worktree, the main checkout.
+pub fn project_of(path: &Path) -> PathBuf {
+    if !path.is_dir() {
+        return path.to_path_buf();
+    }
+    let out = crate::platform::background_command("git")
+        .arg("-C")
+        .arg(path)
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success());
+    out.map(|out| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+        .filter(|c| c.file_name().is_some_and(|n| n == ".git"))
+        .and_then(|c| c.parent().map(Path::to_path_buf))
+        .map(|p| p.canonicalize().unwrap_or(p))
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+/// What the title bar shows for a folder: "project" or "project › worktree".
 pub fn place_label(path: &Path) -> String {
     if !path.is_dir() || path == Path::new("/") {
         return String::new();
@@ -180,23 +195,4 @@ pub fn place_label(path: &Path) -> String {
     } else {
         format!("{} › {}", folder_name(&project), folder_name(path))
     }
-}
-
-pub(super) fn base36(mut n: u64) -> String {
-    const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let mut s = Vec::new();
-    loop {
-        s.push(DIGITS[(n % 36) as usize]);
-        n /= 36;
-        if n == 0 {
-            break;
-        }
-    }
-    s.reverse();
-    String::from_utf8(s).unwrap()
-}
-
-pub(super) fn hash(s: &str) -> u64 {
-    // FNV-1a: stable across runs, unlike std's hasher.
-    s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
 }

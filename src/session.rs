@@ -93,8 +93,7 @@ pub struct SavedChat {
     pub agent: Option<String>,
     pub session_id: Option<String>,
     pub title: Option<String>,
-    /// A split-off chat's own folder, when it moved to another checkout
-    /// (a worktree on another branch) than the workspace's.
+    /// A split-off chat's own folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "retired_panes")]
