@@ -94,7 +94,16 @@ impl Kkode {
                         out.push_str("\n\n");
                     }
                     Item::Media(media) => out.push_str(&format!("{}\n\n", media.to_markdown())),
-                    Item::Tool(tc) => out.push_str(&format!("- *{}*\n", tc.title)),
+                    Item::Tool(tc) => {
+                        out.push_str(&format!("- *{}*\n", tc.title));
+                        // What it made or sent is part of the reply.
+                        for media in tc.media.iter().filter(|_| tc.makes_media()) {
+                            out.push_str(&format!("\n{}\n\n", media.to_markdown()));
+                        }
+                        if let Some(caption) = tc.caption() {
+                            out.push_str(&format!("{caption}\n\n"));
+                        }
+                    }
                     Item::Diff { path, old, new, .. } => {
                         out.push_str(&format!("\n`{path}`\n\n```diff\n"));
                         for l in old.lines() {

@@ -99,12 +99,16 @@ impl Kkode {
                     for (n, item) in turn.items[start..i].iter().enumerate() {
                         let Item::Tool(tool) = item else { continue };
                         for (m, media) in tool.media.iter().enumerate().filter(|_| tool.makes_media()) {
-                            let in_reply = turn.items.iter().any(|i| matches!(i, Item::Text { text, .. } if media.shown_in(text)));
+                            // A file sent on purpose shows even when the reply names its path.
+                            let in_reply = !tool.sends_files() && turn.items.iter().any(|i| matches!(i, Item::Text { text, .. } if media.shown_in(text)));
                             if !in_reply {
                                 let id = format!("made-{t}-{}-{m}", start + n);
                                 let el = self.render_media(id, media, &self.workspace, theme::content_w(), cx);
                                 col = col.child(row(div().flex().child(el), None));
                             }
+                        }
+                        if let Some(caption) = tool.caption().filter(|_| !tool.media.is_empty()) {
+                            col = col.child(row(div().text_size(px(13.)).line_height(relative(1.5)).text_color(rgb(MUTED)).child(caption.to_string()), None));
                         }
                     }
                     continue;

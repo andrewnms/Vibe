@@ -1,4 +1,5 @@
-//! The agent's terminal tools: running commands and reading output.
+//! The agent's terminal tools: running commands and reading output. Also
+//! `send_file`, which checks the files the agent shows in its reply.
 
 use super::*;
 
@@ -66,6 +67,8 @@ impl Kkode {
                     }
                 }
             }
+            // The reply shows the files from the call itself (see `ToolCall::sends_files`).
+            "send_file" => crate::media::check_sent(args, &self.workspace),
             other => Err(format!("Unknown tool: {other}")),
         };
         let _ = call.reply.send(reply);

@@ -45,6 +45,7 @@ use crate::{
 use diff::*;
 use fs::*;
 use git::*;
+pub(crate) use diff::byte_size;
 pub(crate) use git::parse_diff;
 pub(crate) use turn_diff::counts as diff_counts;
 use tree::*;

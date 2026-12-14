@@ -1,5 +1,5 @@
 //! kkode's built-in MCP server: tools the agent can call to use the terminal
-//! drawer.
+//! drawer and to show the user files in the chat.
 //!
 //! It speaks MCP's streamable HTTP transport on 127.0.0.1, on a random port,
 //! and only answers requests that carry a token kkode made for the
@@ -219,8 +219,9 @@ fn handle_authorized(msg: &Value, inbox: &Mutex<VecDeque<Call>>, authorization: 
             "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": NAME, "title": "kkode terminal", "version": env!("CARGO_PKG_VERSION")},
-            "instructions": "kkode supplies tools for its visible terminal drawer. \
-                To inspect the user's terminal, use terminal_list and terminal_read.",
+            "instructions": "kkode supplies tools for its visible terminal drawer and its chat. \
+                To inspect the user's terminal, use terminal_list and terminal_read. \
+                To show the user a file, image, screenshot or video, use send_file.",
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({"tools": catalog()})),
@@ -277,6 +278,7 @@ fn validate_args(name: &str, args: &Value) -> Result<(), String> {
             Some("string") => value.is_string(),
             Some("boolean") => value.is_boolean(),
             Some("integer") => value.is_i64() || value.is_u64(),
+            Some("array") => value.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
             _ => true,
         };
         if !valid { return Err(format!("Invalid {key} for {name}")); }
@@ -327,6 +329,19 @@ pub(crate) fn catalog() -> Vec<Value> {
                 &["text"],
             ),
         }),
+        json!({
+            "name": "send_file",
+            "description": "Show the user a file in the chat, as part of your reply. Images (png, jpg, gif, webp) appear inline, videos (mp4, mov, webm) as a card that plays in their player, and any other file as a card they can open or reveal in Finder. Use it whenever you want the user to see a file, image, screenshot or video, rather than only naming its path; there's no need to also link it in your reply. Paths may be absolute, start with ~/, or be relative to the project folder.",
+            "annotations": {"readOnlyHint": true},
+            "inputSchema": obj(
+                json!({
+                    "path": {"type": "string", "description": "The file to show"},
+                    "paths": {"type": "array", "items": {"type": "string"}, "description": "More files to show with it"},
+                    "caption": {"type": "string", "description": "A short line shown under the files"}
+                }),
+                &["path"],
+            ),
+        }),
     ]
 }
 
@@ -346,6 +361,10 @@ mod tests {
         assert!(bad["error"].is_object());
         assert!(validate_args("terminal_write", &json!({"tab": 1})).is_err());
         assert!(validate_args("terminal_read", &json!({"tab": "wrong"})).is_err());
+        assert!(validate_args("send_file", &json!({"path": "a.png", "paths": ["b.mov"], "caption": "Before and after"})).is_ok());
+        assert!(validate_args("send_file", &json!({"caption": "no file"})).is_err());
+        assert!(validate_args("send_file", &json!({"path": "a.png", "paths": "b.mov"})).is_err());
+        assert!(validate_args("send_file", &json!({"path": "a.png", "paths": [1]})).is_err());
     }
 
     #[test]

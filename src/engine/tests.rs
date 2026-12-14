@@ -85,3 +85,39 @@ fn interleaved_thinking_does_not_split_the_reply() {
     msg(&mut c, "Done.");
     assert_eq!(c.turns[0].items.len(), 5);
 }
+
+/// A file sent with kkode's `send_file` is rebuilt from the call the agent
+/// keeps in its history, so it shows again when the conversation reopens.
+#[test]
+fn sent_files_come_back_with_the_history() {
+    let none = HashMap::new();
+    let call = json!({"sessionUpdate": "tool_call", "toolCallId": "t1", "name": "mcp__kkode-terminal__send_file", "title": "kkode-terminal: send_file",
+        "kind": "other", "status": "pending", "rawInput": {"path": "/tmp/shot.png", "paths": ["notes.md"], "caption": "Before and after"}});
+    let done = json!({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
+        "content": [{"type": "content", "content": {"type": "text", "text": "Shown to the user in the chat: /tmp/shot.png (1 KB)"}}]});
+    let sent = |c: &Conversation| -> Vec<String> {
+        c.turns.iter().flat_map(|t| &t.items).filter_map(|i| if let Item::Tool(t) = i { Some(t) } else { None }).flat_map(|t| t.media.iter().map(|m| m.to_markdown())).collect()
+    };
+
+    let mut live = conversation();
+    live.apply_update(&call, &none);
+    assert!(sent(&live).is_empty(), "nothing shows before kkode has checked the files");
+    live.apply_update(&done, &none);
+    assert_eq!(sent(&live), ["![](</tmp/shot.png>)", "[notes.md](<notes.md>)"]);
+
+    let mut reopened = conversation();
+    reopened.replaying = true;
+    reopened.apply_update(&json!({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "Show me"}}), &none);
+    reopened.apply_update(&call, &none);
+    reopened.apply_update(&done, &none);
+    assert_eq!(sent(&reopened), sent(&live));
+    let Some(Item::Tool(tool)) = reopened.turns[0].items.first() else { panic!("expected the call") };
+    assert!(tool.makes_media());
+    assert_eq!(tool.caption(), Some("Before and after"));
+
+    // A call kkode turned down shows nothing.
+    let mut failed = conversation();
+    failed.apply_update(&call, &none);
+    failed.apply_update(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "failed"}), &none);
+    assert!(sent(&failed).is_empty());
+}

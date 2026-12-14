@@ -41,7 +41,21 @@ impl ToolCall {
     /// than something the agent looked at.
     pub fn makes_media(&self) -> bool {
         let name = format!("{} {}", self.name, self.title).to_lowercase().replace(['_', '-'], " ");
-        ["image generation", "imagegen", "image gen", "generate image", "generate video"].iter().any(|n| name.contains(n))
+        self.sends_files() || ["image generation", "imagegen", "image gen", "generate image", "generate video"].iter().any(|n| name.contains(n))
+    }
+
+    /// A call to kkode's own `send_file` (`mcp__kkode-terminal__send_file`,
+    /// titled "kkode-terminal: send_file"): the files it names are part of
+    /// the reply. They come from its input, which the agent keeps in its
+    /// history, so they show again when the conversation is reopened.
+    pub fn sends_files(&self) -> bool {
+        let name = format!("{} {}", self.name, self.title);
+        name.contains("kkode") && name.contains("send_file")
+    }
+
+    /// The line a `send_file` call shows under its files.
+    pub fn caption(&self) -> Option<&str> {
+        self.raw["caption"].as_str().map(str::trim).filter(|c| !c.is_empty() && self.sends_files())
     }
 }
 

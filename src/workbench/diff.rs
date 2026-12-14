@@ -24,7 +24,7 @@ pub(super) fn markdown_span_styles(spans: &md::Spans) -> Vec<(std::ops::Range<us
     crate::chat::normalize(highlights)
 }
 
-pub(super) fn byte_size(bytes: usize) -> String {
+pub(crate) fn byte_size(bytes: usize) -> String {
     if bytes >= 1_000_000 {
         format!("{:.1} MB", bytes as f64 / 1_000_000.)
     } else if bytes >= 1_000 {

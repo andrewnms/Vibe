@@ -1,9 +1,10 @@
-//! Images, video and audio in a conversation.
+//! Images, video, audio and other files in a conversation.
 //!
 //! Agents show media in Markdown (`![](shot.png)`), by linking to a file,
-//! or as content in messages and tool results. Files are read off the main
-//! thread and scaled down. Video gets a poster frame; it and audio play in
-//! the system's own player. Web images wait for a click: a reply can be steered
+//! as content in messages and tool results, or by sending files with kkode's
+//! `send_file` tool. Files are read off the main thread and scaled down.
+//! Video gets a poster frame; it and audio play in the system's own player.
+//! Other files get a card. Web images wait for a click: a reply can be steered
 //! by what the agent read, and just fetching a URL can send data out.
 
 use std::{
@@ -23,9 +24,9 @@ use image::{DynamicImage, ImageDecoder, ImageReader};
 use serde_json::Value;
 
 use crate::{
-    platform,
+    file_icons, platform,
     theme::{self, px, rgb, rgba},
-    workbench::{media_kind_for, MediaKind},
+    workbench::{byte_size, media_kind_for, MediaKind},
     chat::Kkode,
     ui::{BODY, FAINT, INK, MUTED},
 };
@@ -40,6 +41,9 @@ pub enum Kind {
     Image,
     Video,
     Audio,
+    /// Any other file, as a card. Only for a file the agent sent on purpose,
+    /// never for a link in its text.
+    File,
 }
 
 /// What a path or URL's extension says it is.
@@ -63,6 +67,41 @@ fn is_web(target: &str) -> bool {
     target.starts_with("https://") || target.starts_with("http://")
 }
 
+/// A file on this computer, as an ACP resource names it.
+fn is_file_uri(uri: &str) -> bool {
+    uri.starts_with("file:") || uri.starts_with('/') || uri.starts_with("~/")
+}
+
+/// The files a `send_file` call names: `path`, then any `paths`.
+fn sent_paths(args: &Value) -> Vec<&str> {
+    let more = args["paths"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    args["path"].as_str().into_iter().chain(more).map(str::trim).filter(|p| !p.is_empty()).collect()
+}
+
+/// Whether every file a `send_file` call names is one this computer can
+/// read, with relative paths from `base`. What to tell the agent either way.
+pub fn check_sent(args: &Value, base: &Path) -> Result<String, String> {
+    let targets = sent_paths(args);
+    if targets.is_empty() {
+        return Err("send_file needs the path of a file".into());
+    }
+    let mut sent = Vec::new();
+    for target in targets {
+        if is_web(target) || target.starts_with("data:") {
+            return Err(format!("{target} isn't a file on this computer: save it to a file first"));
+        }
+        let path = local_path(target, base).ok_or_else(|| format!("{target} is on a network share, which kkode doesn't open"))?;
+        let info = std::fs::metadata(&path).map_err(|_| format!("{} doesn't exist", path.display()))?;
+        // Never a folder, pipe or device.
+        if !info.is_file() {
+            return Err(format!("{} isn't a file", path.display()));
+        }
+        std::fs::File::open(&path).map_err(|e| format!("Can't read {}: {e}", path.display()))?;
+        sent.push(format!("{} ({})", path.display(), byte_size(info.len() as usize)));
+    }
+    Ok(format!("Shown to the user in the chat: {}", sent.join(", ")))
+}
+
 #[derive(Clone)]
 enum Source {
     /// A path, URL or `data:` URL, as the agent wrote it.
@@ -74,8 +113,9 @@ enum State {
     /// Nothing has been asked of it yet.
     New,
     Loading,
-    /// The picture and its size in pixels (an SVG has none).
-    Shown(Drawn, Option<(u32, u32)>),
+    /// The picture, its size in pixels (an SVG has none), and how long a
+    /// video runs, when that could be found.
+    Shown(Drawn, Option<(u32, u32)>, Option<String>),
     Failed(String),
 }
 
@@ -122,14 +162,14 @@ impl Media {
             }
             "resource_link" => {
                 let uri = text(&content["uri"])?;
-                let kind = mime(content).or_else(|| kind(&uri))?;
+                let kind = mime(content).or_else(|| kind(&uri)).or(is_file_uri(&uri).then_some(Kind::File))?;
                 let name = if name == uri { "" } else { name };
                 Some(Media::new(kind, name, Source::Link(uri)))
             }
             "resource" => {
                 let resource = &content["resource"];
                 let uri = text(&resource["uri"]);
-                let kind = mime(resource).or_else(|| kind(uri.as_deref()?))?;
+                let kind = mime(resource).or_else(|| kind(uri.as_deref()?)).or(uri.as_deref().filter(|u| is_file_uri(u)).map(|_| Kind::File))?;
                 match text(&resource["blob"]) {
                     Some(blob) if kind == Kind::Image => Some(Media::new(kind, name, Source::Bytes(Arc::new(STANDARD.decode(blob).ok()?)))),
                     _ => Some(Media::new(kind, name, Source::Link(uri?))),
@@ -137,6 +177,12 @@ impl Media {
             }
             _ => None,
         }
+    }
+
+    /// The files a `send_file` call shows (see `check_sent`): images, video
+    /// and audio as themselves, anything else as a file card.
+    pub fn sent(args: &Value) -> Vec<Media> {
+        sent_paths(args).into_iter().map(|p| Media::new(kind(p).unwrap_or(Kind::File), "", Source::Link(p.to_string()))).collect()
     }
 
     /// Whether `text` already shows this file.
@@ -147,6 +193,7 @@ impl Media {
     /// As a line of Markdown, for transcripts.
     pub fn to_markdown(&self) -> String {
         match &self.source {
+            Source::Link(target) if self.kind == Kind::File => format!("[{}](<{target}>)", self.name()),
             Source::Link(target) if !target.starts_with("data:") => format!("![{}](<{target}>)", self.alt),
             _ => "*[Image]*".to_string(),
         }
@@ -164,6 +211,7 @@ impl Media {
             Kind::Image => "Image",
             Kind::Video => "Video",
             Kind::Audio => "Audio",
+            Kind::File => "File",
         };
         [file, self.alt.as_str(), kind].into_iter().find(|s| !s.is_empty()).unwrap_or(kind).to_string()
     }
@@ -288,36 +336,93 @@ fn poster(path: &Path) -> Result<Picture, String> {
         cmd.args(["-nostdin", "-v", "error", "-i"]).arg(path);
         // Skips a black opening frame when there's a better one nearby.
         cmd.args(["-vf", "thumbnail=50,scale=w='min(1200,iw)':h=-2", "-frames:v", "1"]).arg(&out);
-        found = finishes(cmd) && out.is_file();
+        found = finishes(cmd).is_some() && out.is_file();
     }
     if !found && cfg!(target_os = "macos") {
         let mut cmd = platform::background_command("/usr/bin/qlmanage");
         cmd.args(["-t", "-s", "1200", "-o"]).arg(&dir).arg(path);
         let made = dir.join(format!("{}.png", path.file_name().unwrap_or_default().to_string_lossy()));
-        found = finishes(cmd) && std::fs::rename(made, &out).is_ok();
+        found = finishes(cmd).is_some() && std::fs::rename(made, &out).is_ok();
     }
     let picture = if found { read_file(&out).and_then(decode) } else { Err(String::new()) };
     let _ = std::fs::remove_dir_all(&dir);
     picture
 }
 
-/// Run `cmd` for up to ten seconds; whether it succeeded.
-fn finishes(mut cmd: Command) -> bool {
-    let Ok(mut child) = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return false };
+/// How long a video runs ("1:05"), from ffprobe if it's installed, else Spotlight.
+fn duration(path: &Path) -> Option<String> {
+    let cmd = match platform::executable("ffprobe") {
+        Some(ffprobe) => {
+            let mut cmd = platform::background_command(ffprobe);
+            cmd.args(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]).arg(path);
+            cmd
+        }
+        None if cfg!(target_os = "macos") => {
+            let mut cmd = platform::background_command("/usr/bin/mdls");
+            cmd.args(["-raw", "-name", "kMDItemDurationSeconds"]).arg(path);
+            cmd
+        }
+        None => return None,
+    };
+    // Spotlight says "(null)" for a file it hasn't indexed.
+    let seconds = finishes(cmd)?.trim().parse::<f64>().ok().filter(|s| s.is_finite() && *s >= 0.5)?.round() as u64;
+    Some(clock(seconds))
+}
+
+fn clock(seconds: u64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+
+/// Run `cmd` for up to ten seconds; what it printed, if it succeeded.
+fn finishes(mut cmd: Command) -> Option<String> {
+    // ponytail: output is read once it exits, so a command that prints more
+    // than a pipe holds (64 KB) times out; these print a line at most.
+    let Ok(mut child) = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return None };
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(10) {
         match child.try_wait() {
             Ok(None) => std::thread::sleep(Duration::from_millis(30)),
-            Ok(Some(status)) => return status.success(),
+            Ok(Some(status)) => {
+                let mut out = Vec::new();
+                child.stdout.take()?.read_to_end(&mut out).ok()?;
+                return status.success().then(|| String::from_utf8_lossy(&out).into_owned());
+            }
             Err(_) => break,
         }
     }
     let _ = child.kill();
     let _ = child.wait();
-    false
+    None
 }
 
 // ---------- showing ----------
+
+/// Whether a file reads as text, the way the file reader decides: no NUL
+/// near its start, and UTF-8.
+fn is_text(path: &Path) -> bool {
+    let mut head = Vec::new();
+    let read = std::fs::File::open(path).and_then(|f| f.take(8000).read_to_end(&mut head));
+    // A character cut off at the end is still text.
+    read.is_ok() && !head.contains(&0) && std::str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
+}
+
+/// Kinds of file that open in their app without running anything.
+// ponytail: a short allowlist, since some files (.jar, .pyc, a bare program)
+// run when opened; anything else is revealed in Finder. Add types as they come up.
+fn is_document(path: &Path) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "pdf" | "doc" | "docx" | "rtf" | "xls" | "xlsx" | "ppt" | "pptx" | "pages" | "numbers" | "key" | "odt" | "ods" | "odp" | "epub" | "zip" | "psd" | "sketch" | "heic" | "tif" | "tiff"
+    )
+}
+
+fn open_in_app(path: &Path, cx: &mut Context<Kkode>) {
+    if let Ok(url) = url::Url::from_file_path(path) {
+        cx.open_url(url.as_str());
+    }
+}
 
 impl Kkode {
     /// The file `media` is on this computer, with relative paths from `base`.
@@ -331,29 +436,29 @@ impl Kkode {
     /// Start loading `media` in the background. Web images only load when
     /// `asked`; video and audio elsewhere have nothing to load.
     fn load_media(&self, media: &Media, base: &Path, asked: bool, cx: &mut Context<Self>) {
-        type Work = Box<dyn FnOnce() -> Result<Picture, String> + Send>;
+        type Work = Box<dyn FnOnce() -> Result<(Picture, Option<String>), String> + Send>;
         let work: Work = match (&media.source, media.kind) {
             (Source::Bytes(bytes), Kind::Image) => {
                 let bytes = bytes.clone();
-                Box::new(move || decode(bytes.to_vec()))
+                Box::new(move || Ok((decode(bytes.to_vec())?, None)))
             }
             (Source::Link(target), Kind::Image) if is_web(target) => {
                 if !asked {
                     return;
                 }
                 let url = target.clone();
-                Box::new(move || decode(fetch(&url)?))
+                Box::new(move || Ok((decode(fetch(&url)?)?, None)))
             }
             (Source::Link(target), Kind::Image) if target.starts_with("data:") => {
                 let target = target.clone();
                 Box::new(move || {
                     let data = target.split_once(";base64,").ok_or("This isn't an image kkode can show")?.1;
-                    decode(STANDARD.decode(data).map_err(|e| e.to_string())?)
+                    Ok((decode(STANDARD.decode(data).map_err(|e| e.to_string())?)?, None))
                 })
             }
             (_, kind) => match (self.media_file(media, base), kind) {
-                (Some(path), Kind::Image) => Box::new(move || decode(read_file(&path)?)),
-                (Some(path), Kind::Video) => Box::new(move || poster(&path)),
+                (Some(path), Kind::Image) => Box::new(move || Ok((decode(read_file(&path)?)?, None))),
+                (Some(path), Kind::Video) => Box::new(move || Ok((poster(&path)?, duration(&path)))),
                 _ => return,
             },
         };
@@ -362,7 +467,7 @@ impl Kkode {
         cx.spawn(async move |this, cx| {
             let result = cx.background_executor().spawn(async move { work() }).await;
             *state.borrow_mut() = match result {
-                Ok((picture, size)) => State::Shown(picture, size),
+                Ok(((picture, size), runs)) => State::Shown(picture, size, runs),
                 Err(why) => State::Failed(why),
             };
             this.update(cx, |_, cx| cx.notify()).ok();
@@ -370,28 +475,25 @@ impl Kkode {
         .detach();
     }
 
-    /// Open local media in the workspace viewer and web media in the default browser.
+    /// Open what `media` shows: an image or a text file full size in the file
+    /// reader, video and audio in the system's player, web media in the
+    /// default browser, and documents in their app. Anything else is shown
+    /// in Finder, since opening some kinds of file runs them.
     fn open_media(&mut self, media: &Media, base: &Path, cx: &mut Context<Self>) {
-        if let Source::Link(target) = &media.source {
-            if !is_web(target) && !target.starts_with("data:") {
-                if let Some(path) = crate::chat::transcript::file_link_path(target, base) {
-                    self.open_link_file(&path, cx);
+        match &media.source {
+            Source::Link(target) if is_web(target) => cx.open_url(target),
+            _ => {
+                let Some(path) = self.media_file(media, base).filter(|p| p.is_file()) else { return };
+                // By its extension, not the type the agent claimed.
+                let media_file = kind(&path.to_string_lossy()).is_some();
+                match media.kind {
+                    Kind::Image => self.open_link_file(&path, cx),
+                    Kind::File if is_text(&path) => self.open_link_file(&path, cx),
+                    Kind::Video | Kind::Audio if media_file => open_in_app(&path, cx),
+                    Kind::File if is_document(&path) => open_in_app(&path, cx),
+                    _ => cx.reveal_path(&path),
                 }
-                return;
             }
-        }
-        let web = matches!(&media.source, Source::Link(target) if is_web(target));
-        let url = match &media.source {
-            Source::Link(target) if web => Some(target.clone()),
-            _ => self
-                .media_file(media, base)
-                // Only media: opening some other kind of file could run it.
-                .filter(|path| path.is_file() && kind(&path.to_string_lossy()).is_some())
-                .and_then(|path| url::Url::from_file_path(path).ok())
-                .map(String::from),
-        };
-        if let Some(url) = url {
-            cx.open_url(&url);
         }
         cx.notify();
     }
@@ -406,7 +508,7 @@ impl Kkode {
         let card = div().id(ElementId::Name(id.into())).cursor_pointer().on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());
         let open = cx.listener(move |this, _, _, cx| this.open_media(&clicked, &from, cx));
 
-        if let State::Shown(picture, size) = &*state {
+        if let State::Shown(picture, size, runs) = &*state {
             let image = gpui::img(picture.clone()).rounded(px(8.)).object_fit(ObjectFit::Contain);
             let image = match size {
                 Some((w, h)) => {
@@ -435,13 +537,17 @@ impl Kkode {
                     .justify_center()
                     .child("▶"),
             );
+            let label = || {
+                let size = self.media_file(media, base).and_then(|p| std::fs::metadata(p).ok()).map(|m| byte_size(m.len() as usize));
+                [Some(media.name()), runs.clone(), size].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+            };
             return card
                 .flex()
                 .flex_col()
                 .items_start()
                 .gap_1p5()
                 .child(div().relative().child(image).when(media.kind == Kind::Video, |d| d.child(play)))
-                .when(media.kind == Kind::Video, |d| d.child(div().text_size(px(11.5)).text_color(rgb(MUTED)).child(media.name())))
+                .when(media.kind == Kind::Video, |d| d.child(div().text_size(px(11.5)).text_color(rgb(MUTED)).child(label())))
                 .on_click(open)
                 .into_any_element();
         }
@@ -450,9 +556,15 @@ impl Kkode {
             Source::Link(target) if is_web(target) => url::Url::parse(target).ok().and_then(|u| u.host_str().map(str::to_string)),
             _ => None,
         };
-        let playable = self.media_file(media, base).is_some_and(|p| p.is_file()) || web.is_some();
+        let file = self.media_file(media, base);
+        let info = file.as_ref().and_then(|p| std::fs::metadata(p).ok()).filter(|m| m.is_file());
+        // A file that was there when it was sent, kept in the history by its path.
+        let missing = file.is_some() && info.is_none();
+        let playable = info.is_some() || web.is_some();
         let waiting = web.is_some() && media.kind == Kind::Image && !matches!(*state, State::Loading);
         let note = match (&*state, &web) {
+            _ if missing => "File moved or deleted".to_string(),
+            _ if media.kind == Kind::File => info.map(|m| byte_size(m.len() as usize)).unwrap_or_default(),
             (State::Loading, _) => "Loading…".to_string(),
             (State::Failed(why), _) if !why.is_empty() && !playable => why.clone(),
             (State::Failed(why), _) if !why.is_empty() && media.kind == Kind::Image => why.clone(),
@@ -460,11 +572,26 @@ impl Kkode {
             _ if playable => "Click to play".to_string(),
             _ => "Can't be shown here".to_string(),
         };
-        let glyph = match media.kind {
-            Kind::Image => "▧",
-            Kind::Video => "▶",
-            Kind::Audio => "♫",
+        let glyph = |g: &'static str| div().text_size(px(16.)).text_color(rgb(FAINT)).child(g);
+        let icon = match media.kind {
+            Kind::Image => glyph("▧"),
+            Kind::Video => glyph("▶"),
+            Kind::Audio => glyph("♫"),
+            Kind::File => file_icons::icon(&media.name()),
         };
+        let reveal = file.filter(|_| media.kind == Kind::File && !missing).map(|path| {
+            div()
+                .id("reveal")
+                .flex_none()
+                .text_size(px(11.5))
+                .text_color(rgb(MUTED))
+                .hover(|s| s.text_color(rgb(INK)))
+                .child(if cfg!(target_os = "macos") { "Reveal in Finder" } else { "Reveal in File Manager" })
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.stop_propagation();
+                    cx.reveal_path(&path);
+                }))
+        });
         let (clicked, from) = (media.clone(), base.to_path_buf());
         card.flex()
             .items_center()
@@ -478,7 +605,8 @@ impl Kkode {
             .bg(rgb(0xf6f6f7))
             .hover(|s| s.border_color(rgba(0x00000024)))
             .line_height(relative(1.4))
-            .child(div().flex_none().text_size(px(16.)).text_color(rgb(FAINT)).child(glyph))
+            .when(missing, |d| d.opacity(0.6))
+            .child(icon.flex_none())
             .child(
                 div()
                     .min_w_0()
@@ -487,6 +615,7 @@ impl Kkode {
                     .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(px(13.)).text_color(rgb(INK)).child(media.name()))
                     .child(div().text_size(px(11.5)).text_color(rgb(BODY)).child(note)),
             )
+            .children(reveal)
             .map(|card| {
                 if waiting {
                     card.on_click(cx.listener(move |this, _, _, cx| {
@@ -554,7 +683,50 @@ mod tests {
         assert!(m.shown_in("![](/tmp/a.png)") && !m.shown_in("done"));
         let m = Media::from_content(&json!({"type": "resource_link", "name": "demo", "uri": "file:///tmp/a.mov"})).unwrap();
         assert!(m.kind == Kind::Video && m.name() == "a.mov");
-        assert!(Media::from_content(&json!({"type": "resource_link", "name": "x", "uri": "file:///tmp/a.rs"})).is_none());
+        // Any other local file is a file card; a web page or a made-up scheme isn't.
+        let m = Media::from_content(&json!({"type": "resource_link", "name": "x", "uri": "file:///tmp/a.rs"})).unwrap();
+        assert!(m.kind == Kind::File && m.name() == "a.rs");
+        let m = Media::from_content(&json!({"type": "resource", "resource": {"uri": "/tmp/notes.md", "text": "# Notes"}})).unwrap();
+        assert_eq!(m.kind, Kind::File);
+        assert!(Media::from_content(&json!({"type": "resource_link", "name": "x", "uri": "https://a.dev/a.rs"})).is_none());
+        assert!(Media::from_content(&json!({"type": "resource", "resource": {"uri": "memory://x", "text": "x"}})).is_none());
         assert!(Media::from_content(&json!({"type": "text", "text": "hi"})).is_none());
+    }
+
+    #[test]
+    fn checks_the_files_send_file_names() {
+        let dir = std::env::temp_dir().join(format!("kkode-send-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("shot.png"), png(1, 1)).unwrap();
+        std::fs::write(dir.join("sub/notes.md"), "# Notes").unwrap();
+        let shown = check_sent(&json!({"path": "shot.png", "paths": [dir.join("sub/notes.md")], "caption": "Both"}), &dir).unwrap();
+        assert!(shown.contains("shot.png (") && shown.contains("notes.md (7 B)"), "{shown}");
+        let missing = check_sent(&json!({"path": "gone.png"}), &dir).unwrap_err();
+        assert!(missing.contains("gone.png") && missing.contains("doesn't exist"), "{missing}");
+        // One bad file fails the call, so nothing half-sent shows.
+        assert!(check_sent(&json!({"path": "shot.png", "paths": ["gone.mov"]}), &dir).is_err());
+        assert!(check_sent(&json!({"path": "sub"}), &dir).unwrap_err().contains("isn't a file"));
+        assert!(check_sent(&json!({"path": "https://a.dev/x.png"}), &dir).is_err());
+        assert!(check_sent(&json!({"path": "  "}), &dir).is_err());
+        assert!(check_sent(&json!({}), &dir).is_err());
+        assert!(is_text(&dir.join("sub/notes.md")) && !is_text(&dir.join("shot.png")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn sent_files_show_by_kind() {
+        let sent = Media::sent(&json!({"path": "/tmp/a.PNG", "paths": ["clip.mov", "song.mp3", "report.pdf", "src/main.rs", ""]}));
+        let kinds: Vec<_> = sent.iter().map(|m| m.kind).collect();
+        assert_eq!(kinds, [Kind::Image, Kind::Video, Kind::Audio, Kind::File, Kind::File]);
+        assert_eq!(sent[3].to_markdown(), "[report.pdf](<report.pdf>)");
+        assert_eq!(sent[0].to_markdown(), "![](</tmp/a.PNG>)");
+        assert!(is_document(Path::new("report.PDF")) && !is_document(Path::new("tool.jar")) && !is_document(Path::new("a.out")));
+    }
+
+    #[test]
+    fn video_lengths_read_as_a_clock() {
+        assert_eq!(clock(5), "0:05");
+        assert_eq!(clock(125), "2:05");
+        assert_eq!(clock(3725), "1:02:05");
     }
 }
