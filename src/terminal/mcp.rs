@@ -1,5 +1,5 @@
 //! gx's built-in MCP server: tools the agent can call to use the terminal
-//! drawer and the Run button.
+//! drawer.
 //!
 //! It speaks MCP's streamable HTTP transport on 127.0.0.1, on a random port,
 //! and only answers requests that carry a token gx made for the
@@ -219,11 +219,8 @@ fn handle_authorized(msg: &Value, inbox: &Mutex<VecDeque<Call>>, authorization: 
             "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": NAME, "title": "gx terminal", "version": env!("CARGO_PKG_VERSION")},
-            "instructions": "gx supplies tools for its visible terminal drawer and Run button. \
-                To inspect the user's terminal, use terminal_list and terminal_read. \
-                Whenever you create something runnable or change how it starts, call run_configure \
-                and save one target per runnable part, including install/build steps and its local URL. \
-                Call run_app to start it.",
+            "instructions": "gx supplies tools for its visible terminal drawer. \
+                To inspect the user's terminal, use terminal_list and terminal_read.",
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({"tools": catalog()})),
@@ -290,24 +287,6 @@ fn validate_args(name: &str, args: &Value) -> Result<(), String> {
 pub(crate) fn catalog() -> Vec<Value> {
     let obj = |props: Value, required: &[&str]| json!({"type": "object", "properties": props, "required": required});
     vec![
-        json!({
-            "name": "run_configure",
-            "description": "Add or update a target on gx's Run button, which runs the project in one click. Call it whenever you create something runnable or change how it starts, once per thing that can be run (e.g. \"Web\" for a Vite server and \"Mac app\" for a desktop app): with one target the button runs it, with several it shows a menu. Give ONE shell command per target, run from the project folder, that gets it running from a fresh checkout, install or build steps included (e.g. `npm install && npm run dev`, `swift run`, `cargo run`). If it serves a web page, give its local URL. Saving a name that exists replaces it; remove=true deletes it. Saved in .gx/run.json.",
-            "inputSchema": obj(
-                json!({
-                    "name": {"type": "string", "description": "Short name shown in the menu, e.g. \"Web\", \"Mac app\", \"API\" (default \"App\")"},
-                    "command": {"type": "string", "description": "Shell command that starts it"},
-                    "url": {"type": "string", "description": "Local address it serves, e.g. http://localhost:5173 (omit if none)"},
-                    "remove": {"type": "boolean", "description": "Delete this target instead"}
-                }),
-                &["name"],
-            ),
-        }),
-        json!({
-            "name": "run_app",
-            "description": "Start a Run target exactly as the user's Run button does: it runs in its own terminal tab (restarting if already running). With a name, waits a few seconds and returns its output; without one, starts every target.",
-            "inputSchema": obj(json!({"name": {"type": "string", "description": "Target to start (default: all)"}}), &[]),
-        }),
         json!({
             "name": "terminal_run",
             "description": "Run a shell command in a new tab of gx's terminal drawer, in the project folder, where the user can watch it. Waits for it to finish (up to timeout_secs) and returns the exit code and output. Long-running commands such as dev servers keep running in their tab; check them later with terminal_read.",
