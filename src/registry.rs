@@ -175,17 +175,6 @@ pub fn cached() -> Vec<Entry> {
     cache_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| parse(&t).ok()).unwrap_or_default()
 }
 
-/// One entry of the saved copy, re-read only when the file changes.
-pub fn cached_entry(id: &str, version: &str) -> Option<Entry> {
-    static CACHE: std::sync::Mutex<Option<(Option<std::time::SystemTime>, Vec<Entry>)>> = std::sync::Mutex::new(None);
-    let mtime = cache_path().and_then(|p| std::fs::metadata(p).ok()).and_then(|m| m.modified().ok());
-    let mut cache = CACHE.lock().unwrap();
-    if cache.as_ref().is_none_or(|(t, _)| *t != mtime) {
-        *cache = Some((mtime, cached()));
-    }
-    cache.as_ref()?.1.iter().find(|e| e.id == id && e.version == version).cloned()
-}
-
 /// The program inside a download, relative to its folder, when it's safe.
 pub fn binary_program(b: &Binary) -> Option<String> {
     let cmd = b.cmd.trim_start_matches("./").to_string();

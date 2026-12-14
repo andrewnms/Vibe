@@ -1,4 +1,4 @@
-//! A terminal session: starting its shell (hosted, remote or a local pty), I/O, selection.
+//! A terminal session: starting its shell (hosted or a local pty), I/O, selection.
 
 use super::*;
 
@@ -173,36 +173,7 @@ impl Session {
             #[cfg(windows)]
             escape_args: shell.escape_args(),
         };
-        Self::spawn_pty(id, (cols, rows), launch, title, command, None, keep)
-    }
-
-    pub(super) fn spawn_remote(
-        id: u64,
-        size: (usize, usize),
-        host: crate::remote::Host,
-        folder: Option<&Path>,
-        command: Option<&str>,
-        keep: Option<u64>,
-    ) -> Result<Self, String> {
-        let ssh = crate::remote::ssh_program()?;
-        let program = ssh.to_string_lossy();
-        // ConPTY inserts the program verbatim into CreateProcessW.
-        let program = if cfg!(windows) { format!("\"{program}\"") } else { program.into_owned() };
-        let mut args = host.ssh_args();
-        if let Some(folder) = folder {
-            let script = command.unwrap_or(r#"exec "${SHELL:-/bin/sh}" -l"#);
-            args.push(crate::remote::in_folder(folder, script));
-        }
-        let launch = Launch {
-            program,
-            args,
-            cwd: crate::platform::home_dir(),
-            drain_on_exit: true,
-            #[cfg(windows)]
-            escape_args: true,
-        };
-        let title = command.map(str::to_string).unwrap_or_else(|| format!("SSH {}", host.target()));
-        Self::spawn_pty(id, size, launch, title, command, Some(host), keep)
+        Self::spawn_pty(id, (cols, rows), launch, title, command, keep)
     }
 
     pub(super) fn spawn_pty(
@@ -211,7 +182,6 @@ impl Session {
         launch: Launch,
         title: String,
         command: Option<&str>,
-        remote: Option<crate::remote::Host>,
         keep: Option<u64>,
     ) -> Result<Self, String> {
         let env = [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "gx")];
@@ -276,7 +246,6 @@ impl Session {
             graphics,
             events: erx,
             title,
-            remote,
             size: (cols, rows),
             cell: (8., 16.),
             exited: false,
@@ -308,7 +277,7 @@ impl Session {
     /// Looks again at which program is in front, at most every quarter second
     /// after output or keys, and every two seconds regardless. True if it changed.
     pub(super) fn refresh_front(&mut self) -> bool {
-        if self.remote.is_some() || self.exited {
+        if self.exited {
             return false;
         }
         let pid = self.pid.load(std::sync::atomic::Ordering::Relaxed);
@@ -377,7 +346,7 @@ impl Session {
             self.stirred.set(true);
             match ev {
                 // A command tab keeps the command as its name.
-                Event::Title(t) if self.command.is_none() && self.remote.is_none() => self.title = t,
+                Event::Title(t) if self.command.is_none() => self.title = t,
                 Event::ResetTitle => {}
                 Event::PtyWrite(s) => self.write(s.into_bytes()),
                 Event::ColorRequest(i, f) => {
@@ -396,7 +365,7 @@ impl Session {
                         .into_bytes(),
                     );
                 }
-                Event::ClipboardStore(_, text) if self.remote.is_none() => {
+                Event::ClipboardStore(_, text) => {
                     CLIPBOARD_OUT.with(|c| c.set(Some(text)));
                 }
                 Event::ChildExit(status) => {

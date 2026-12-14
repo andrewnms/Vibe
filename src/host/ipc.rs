@@ -32,11 +32,6 @@ pub(crate) enum Launch {
         env: Vec<(String, String)>,
         cwd: PathBuf,
     },
-    Remote {
-        profile: String,
-        agent: String,
-        cwd: PathBuf,
-    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -288,16 +283,6 @@ fn serve(mut stream: UnixStream) -> io::Result<()> {
             cwd,
             ..
         } => Acp::spawn(&program, &args, &env, &cwd),
-        Launch::Remote {
-            profile,
-            agent,
-            cwd,
-        } => crate::remote::Host::parse(&profile)
-            .and_then(|host| {
-                let agent = crate::acp::Agent::from_id(&agent).ok_or("Agent is unavailable.")?;
-                Acp::spawn_remote(&host, &agent, &cwd)
-            })
-            .map_err(io::Error::other),
     };
     let mut acp = match opened {
         Ok(acp) => acp,
@@ -409,7 +394,6 @@ impl Drop for Conversation {
 
 fn relay(stream: &mut UnixStream, acp: &mut Acp, input: std::sync::mpsc::Receiver<Value>) -> io::Result<()> {
     use std::sync::mpsc::RecvTimeoutError;
-    let mut installing = false;
     let mut detached = None;
     let mut requests = std::collections::HashMap::<String, (Value, bool)>::new();
     let mut conversation = Conversation::new();
@@ -445,13 +429,6 @@ fn relay(stream: &mut UnixStream, acp: &mut Acp, input: std::sync::mpsc::Receive
             }
         } else {
             thread::sleep(Duration::from_millis(20));
-        }
-        let updated = acp.installing();
-        if updated != installing && detached.is_none() {
-            installing = updated;
-            if protocol::write_line(stream, &json!({"installing": installing})).is_err() {
-                detached = Some(Instant::now());
-            }
         }
         for event in acp.drain() {
             match event {

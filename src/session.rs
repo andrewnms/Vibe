@@ -1,7 +1,6 @@
 //! The window's workspaces, saved so they reopen as they were.
 //!
-//! Everything lives in ~/.gx/workspaces.json: each workspace's folder (and
-//! machine), its conversation and the split-off chats beside it, which tools
+//! Everything lives in ~/.gx/workspaces.json: each workspace's folder, its conversation and the split-off chats beside it, which tools
 //! were open (Changes or Files with the file being viewed, the terminal's
 //! tabs and the shells behind them), how the window's
 //! panes were split, which pane
@@ -50,8 +49,6 @@ pub struct Saved {
 #[serde(default)]
 pub struct SavedView {
     pub path: PathBuf,
-    /// The SSH host, as `Host::profile` writes it; None for this computer.
-    pub machine: Option<String>,
     pub chat: SavedChat,
     pub tools: SavedTools,
     /// Split-off conversations, including ones with a closed pane.
@@ -298,7 +295,6 @@ impl crate::chat::Gx {
         }
         SavedView {
             path: self.workspace.clone(),
-            machine: self.remote_host.as_ref().map(|h| h.profile()),
             chat: self.saved_chat(),
             tools: self.saved_tools(),
             chats: self.split_chats.iter().map(|(_, g)| g.read(cx).saved_chat()).collect(),
@@ -351,12 +347,12 @@ impl crate::chat::Gx {
             self.open_workspace_pane(kind, window, cx);
         }
         for file in &tools.open_files {
-            if self.remote_host.is_some() || self.workspace.join(file).is_file() {
+            if self.workspace.join(file).is_file() {
                 self.open_workspace_pane(crate::chat::PaneKind::File(file.clone()), window, cx);
             }
         }
         if let Some(file) = &tools.file {
-            if self.remote_host.is_some() || self.workspace.join(file).is_file() {
+            if self.workspace.join(file).is_file() {
                 self.open_workspace_pane(crate::chat::PaneKind::File(file.clone()), window, cx);
             }
         }

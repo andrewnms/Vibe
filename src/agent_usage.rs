@@ -10,8 +10,7 @@ struct Entry { reading: Reading, requested: Instant }
 /// By account kind, not agent id: your own Claude Code entry shares the built-in's limits.
 static CACHE: OnceLock<Mutex<HashMap<&'static str, Entry>>> = OnceLock::new();
 
-pub(crate) fn reading(agent: &crate::acp::Agent, remote: bool) -> Reading {
-    if remote { return Reading::Unavailable("Usage isn't shown for remote agents"); }
+pub(crate) fn reading(agent: &crate::acp::Agent) -> Reading {
     let kind = if agent.id() == "codex" { "codex" } else if agent.is_claude_code() { "claude" } else {
         return Reading::Unavailable("This agent doesn't report usage");
     };

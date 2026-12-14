@@ -3,10 +3,7 @@ use std::{
     collections::VecDeque,
     io,
     os::unix::net::UnixStream,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex},
 };
 
 use serde_json::Value;
@@ -26,7 +23,6 @@ impl Transport {
         launch: Launch,
         inbox: Arc<Mutex<VecDeque<Incoming>>>,
         stderr: Arc<Mutex<VecDeque<String>>>,
-        installing: Arc<AtomicBool>,
     ) -> io::Result<Self> {
         let (socket, mut reader) = ipc::connect(launch)?;
         let exit_code = Arc::new(Mutex::new(None));
@@ -36,10 +32,7 @@ impl Transport {
                 let Ok(value) = serde_json::from_slice::<Value>(&line) else {
                     break;
                 };
-                if let Some(active) = value["installing"].as_bool() {
-                    installing.store(active, Ordering::Relaxed);
-                    crate::wake::poke();
-                } else if let Some(message) = value.get("message") {
+                if let Some(message) = value.get("message") {
                     inbox
                         .lock()
                         .unwrap()

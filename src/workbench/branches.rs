@@ -36,7 +36,7 @@ impl Gx {
             })
             .child(crate::ui::dropdown_chevron(FAINT))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.toggle_branch_menu(false, cx);
+                this.toggle_branch_menu(false);
                 cx.notify();
             }));
         let holder = div().relative().child(button);
@@ -68,23 +68,20 @@ impl Gx {
                 .max_h(px(280.))
                 .overflow_y_scroll()
                 .child(new_branch);
-            // Worktrees are local: a remote folder doesn't offer one.
-            if self.remote_host.is_none() {
-                list = list.child(
-                    crate::ui::menu_row("branch-new-worktree".into(), false)
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_3()
-                        .child(div().text_color(rgb(INK)).child("New worktree"))
-                        .child(div().text_color(rgb(MUTED)).child("+"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.bench.branch_menu = None;
-                            this.new_worktree(cx);
-                            cx.notify();
-                        })),
-                );
-            }
+            list = list.child(
+                crate::ui::menu_row("branch-new-worktree".into(), false)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .child(div().text_color(rgb(INK)).child("New worktree"))
+                    .child(div().text_color(rgb(MUTED)).child("+"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.bench.branch_menu = None;
+                        this.new_worktree(cx);
+                        cx.notify();
+                    })),
+            );
             list = list.child(div().mx_2().my_1().h(px(1.)).bg(rgba(0x0000000d)));
             for (i, item) in branches.iter().enumerate() {
                 let on = item.name == current;
@@ -110,7 +107,7 @@ impl Gx {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.bench.branch_menu = None;
                             if target != this.bench.status.branch {
-                                if this.busy() && this.remote_host.is_none() {
+                                if this.busy() {
                                     let branch = target.clone();
                                     let path = elsewhere.clone();
                                     if !this.on_host(cx, |host, cx| {
@@ -196,7 +193,7 @@ impl Gx {
         .detach();
     }
 
-    pub(super) fn toggle_branch_menu(&mut self, in_panel: bool, cx: &mut Context<Self>) {
+    pub(super) fn toggle_branch_menu(&mut self, in_panel: bool) {
         let was = self.bench.branch_menu_in_panel;
         self.bench.branch_menu_in_panel = in_panel;
         // The other button's menu closes; this one's opens.
@@ -206,8 +203,7 @@ impl Gx {
         let dir = Directory::from_view(self);
         let load = move || -> Result<Vec<BranchItem>, String> {
             let names = git(&dir, &["branch", "--format=%(refname:short)", "--sort=-committerdate"])?;
-            // Worktrees are local: a remote folder only has its own checkout.
-            let open = if dir.host.is_none() { crate::shell::checkouts(&dir.path) } else { Vec::new() };
+            let open = crate::shell::checkouts(&dir.path);
             let here = dir.path.canonicalize().unwrap_or_else(|_| dir.path.clone());
             Ok(names
                 .lines()
@@ -222,31 +218,12 @@ impl Gx {
                 })
                 .collect())
         };
-        if self.remote_host.is_none() {
-            self.bench.branch_menu = Some(load().unwrap_or_default());
-            return;
-        }
-        self.bench.branch_menu = Some(Vec::new());
-        cx.spawn(async move |this, cx| {
-            let result = cx.background_executor().spawn(async move { load() }).await;
-            let _ = this.update(cx, |this, cx| {
-                if let Some(branches) = &mut this.bench.branch_menu {
-                    match result {
-                        Ok(list) => *branches = list,
-                        Err(error) => { this.bench.branch_menu = None; this.set_notice(error); }
-                    }
-                    cx.notify();
-                }
-            });
-        }).detach();
+        self.bench.branch_menu = Some(load().unwrap_or_default());
     }
 
     /// Another chat pane in this window works in the same folder, so
     /// switching its branch there would switch theirs too.
     pub(crate) fn checkout_shared(&self, cx: &Context<Self>) -> bool {
-        if self.remote_host.is_some() {
-            return false;
-        }
         let me = cx.entity_id();
         let same = |g: &gpui::Entity<Gx>| g.entity_id() != me && g.read(cx).workspace == self.workspace;
         match self.host.as_ref().and_then(|h| h.upgrade()) {

@@ -65,7 +65,7 @@ use git::sweep_branch_worktrees;
 use helpers::*;
 pub(crate) use motion::LayoutMotion;
 use external_worktrees::{ExternalWorktree, WorktreeSource};
-pub(crate) use helpers::workspace_label;
+pub(crate) use helpers::place_label;
 
 /// What a `Gx` asks of the window around it.
 pub enum ShellEvent {
@@ -89,8 +89,6 @@ pub enum ShellEvent {
     OpenCards,
     OpenProject(PathBuf),
     NewBlankWorkspace,
-    SelectMachine(crate::remote::Host),
-    OpenRemoteFolder(crate::remote::Host, PathBuf),
     /// Split this pane, opening a new conversation in the same folder.
     Split(Axis),
     /// Fill the window with this pane, or put the layout back.
@@ -125,7 +123,6 @@ pub enum Axis {
 struct View {
     id: u64,
     path: PathBuf,
-    machine: Option<crate::remote::Host>,
     gx: Entity<Gx>,
     _subs: Vec<Subscription>,
     /// What it last looked like on screen, for its ⌃Tab card.
@@ -385,11 +382,7 @@ pub struct Shell {
     agent_states: HashMap<inbox::Id, inbox::AgentState>,
     agent_alert: Option<(u64, inbox::Id, inbox::AgentState, String, String)>,
     alert_serial: u64,
-    machine: Option<crate::remote::Host>,
-    machine_menu: bool,
     folder_actions: Option<PathBuf>,
-    saved_hosts: Vec<crate::remote::Host>,
-    remote_projects: HashMap<String, Vec<PathBuf>>,
     /// Projects opened before, most recent first; kept in ~/.gx/projects.
     projects: Vec<PathBuf>,
     /// Each git project's task worktrees, read when the switcher opens.
@@ -444,5 +437,4 @@ const MAX_PROJECTS: usize = 12;
 /// Inbox states: waiting on you, and finished.
 const AMBER: u32 = 0xd99a1e;
 const GREEN: u32 = 0x2f9e5a;
-const LOCAL_MACHINE: &str = if cfg!(target_os = "macos") { "This Mac" } else { "This computer" };
 

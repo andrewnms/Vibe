@@ -200,7 +200,6 @@ impl Shell {
             chat.pane_kind == crate::chat::PaneKind::Agent
                 && (chat.conv.session_id.as_deref() == Some(session) || chat.restore_session.as_deref() == Some(session))
                 && chat.conv.agent.id() == agent
-                && same_machine(chat.remote_host.as_ref(), origin.remote_host.as_ref())
         };
         let live = self.views.iter().find_map(|view| {
             let host = view.gx.read(cx);
@@ -224,7 +223,7 @@ impl Shell {
             let empty = leaves.iter().copied()
                 .filter(|id| *id != crate::chat::EMPTY_CHAT)
                 .filter_map(|id| pane(id).map(|chat| (id, chat)))
-                .filter(|(_, chat)| blank_agent_pane(chat.read(cx)) && same_machine(chat.read(cx).remote_host.as_ref(), origin.remote_host.as_ref()))
+                .filter(|(_, chat)| blank_agent_pane(chat.read(cx)))
                 .min_by_key(|(id, _)| *id != from);
             if let Some((id, target)) = empty {
                 view.gx.update(cx, |host, cx| host.show_chat(id, window, cx));

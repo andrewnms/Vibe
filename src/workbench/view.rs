@@ -38,7 +38,6 @@ impl Gx {
             .h(px(44.))
             .px_2()
             .flex_none()
-            .when(!self.chat_only, |d| d.child(self.tool_grip(crate::docks::Tool::Workbench)))
             .child(tab_btn("bench-changes", "Changes", Some(b.change_count()), Tab::Changes))
             .child(tab_btn("bench-files", "Files", None, Tab::Files))
             .child(div().flex_1())
@@ -129,7 +128,7 @@ impl Gx {
             })
             .child(crate::ui::dropdown_chevron(FAINT))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.toggle_branch_menu(true, cx);
+                this.toggle_branch_menu(true);
                 cx.notify();
             }));
         // Only with somewhere to sync to; without a remote the commit
@@ -201,11 +200,7 @@ impl Gx {
             FileMenuAction::Rename => self.begin_file_name(FileNameEdit::Rename(menu.path)),
             FileMenuAction::Delete => self.delete_tree_item(menu.path, window, cx),
             FileMenuAction::CopyPath => {
-                let path = if self.remote_host.is_some() && !menu.path.is_empty() {
-                    format!("{}/{}", self.workspace.to_string_lossy().trim_end_matches('/'), menu.path)
-                } else {
-                    self.workspace.join(&menu.path).to_string_lossy().into_owned()
-                };
+                let path = self.workspace.join(&menu.path).to_string_lossy().into_owned();
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(path));
             }
             FileMenuAction::CopyRelativePath => cx.write_to_clipboard(gpui::ClipboardItem::new_string(menu.path)),
@@ -232,10 +227,10 @@ impl Gx {
             (NewFolder, "New Folder…", true),
             (CopyPath, "Copy Path", true),
             (CopyRelativePath, "Copy Relative Path", !in_root),
-            (Reveal, reveal, self.remote_host.is_none()),
+            (Reveal, reveal, true),
             (Refresh, "Refresh Files", in_root),
             (Rename, "Rename…", !in_root),
-            (Delete, if self.remote_host.is_some() { "Delete…" } else { "Move to Trash…" }, !in_root),
+            (Delete, "Move to Trash…", !in_root),
         ].into_iter().filter(|(_, _, visible)| *visible) {
             if matches!(action, CopyPath | Rename) {
                 panel = panel.child(div().my(px(3.)).mx_1().h(px(1.)).bg(rgba(0x0000000d)));
@@ -729,13 +724,6 @@ impl Gx {
     pub(super) fn render_files(&self, cx: &mut Context<Self>) -> AnyElement {
         let b = &self.bench;
         let Some(tree) = &b.tree else {
-            if self.remote_host.is_some() && b.tree_requested && !b.loading_tree {
-                let retry = text_button("retry-files", "Retry").on_click(cx.listener(|this, _, _, cx| {
-                    this.load_tree(cx);
-                    cx.notify();
-                }));
-                return empty_state("Couldn’t read remote files.", Some(retry.into_any_element()));
-            }
             return empty_state("Reading files…", None);
         };
         if tree.is_empty() {
@@ -745,12 +733,7 @@ impl Gx {
         let list = gpui::uniform_list("file-tree", rows.len(), cx.processor(move |this: &mut Gx, range: std::ops::Range<usize>, _, cx| {
             range.filter_map(|i| rows.get(i).map(|(node, depth)| this.render_file_tree_row(node, *depth, i, cx))).collect::<Vec<_>>()
         })).track_scroll(b.files_scroll.clone()).flex_1().min_h_0().px_1p5();
-        let mut panel = div().flex_1().min_h_0().flex().flex_col().child(list);
-        if b.tree_partial.contains("") {
-            panel = panel.child(div().px_3().py_2().text_size(px(11.5)).text_color(rgb(FAINT)).child(format!(
-                "This remote listing is incomplete ({} items). Open a subfolder to load more.", group_thousands(compose::LIST_LIMIT))));
-        }
-        panel.into_any_element()
+        div().flex_1().min_h_0().flex().flex_col().child(list).into_any_element()
     }
 
     fn render_file_tree_row(&self, node: &Node, depth: usize, i: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -842,9 +825,6 @@ impl Gx {
                     if is_dir {
                         if !this.bench.dirs_open.remove(&path) {
                             this.bench.dirs_open.insert(path.clone());
-                            if this.bench.tree_partial.contains(&path) {
-                                this.load_tree_dir(path.clone(), cx);
-                            }
                         }
                     } else {
                         this.view_file(&path, cx);

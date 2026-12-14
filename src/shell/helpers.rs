@@ -48,12 +48,6 @@ pub(super) fn load_projects() -> Vec<PathBuf> {
         .collect()
 }
 
-pub(super) fn load_remote_projects() -> HashMap<String, Vec<PathBuf>> {
-    load_state("remote-projects")
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
 pub(super) fn switcher_label(label: &'static str) -> gpui::Div {
     div().px_2().pt_1().pb_0p5().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(rgb(MUTED)).child(label)
 }
@@ -185,21 +179,6 @@ pub fn place_label(path: &Path) -> String {
         folder_name(path)
     } else {
         format!("{} › {}", folder_name(&project), folder_name(path))
-    }
-}
-
-pub(super) fn same_machine(a: Option<&crate::remote::Host>, b: Option<&crate::remote::Host>) -> bool {
-    match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => a.target() == b.target(),
-        _ => false,
-    }
-}
-
-pub fn workspace_label(path: &Path, machine: Option<&crate::remote::Host>) -> String {
-    match machine {
-        Some(host) => format!("{} · {}", host.target(), folder_name(path)),
-        None => place_label(path),
     }
 }
 

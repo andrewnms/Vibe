@@ -22,11 +22,7 @@ impl Shell {
             agent_states: HashMap::new(),
             agent_alert: None,
             alert_serial: 0,
-            machine: None,
-            machine_menu: false,
             folder_actions: None,
-            saved_hosts: Vec::new(),
-            remote_projects: load_remote_projects(),
             projects: load_projects(),
             tasks: HashMap::new(),
             external_worktrees: Vec::new(),
@@ -66,7 +62,7 @@ impl Shell {
         }
         let restored = saved.is_some_and(|saved| shell.restore(saved, window, cx));
         if !restored {
-            let id = shell.open_view(workspace.clone(), None, window, cx);
+            let id = shell.open_view(workspace.clone(), window, cx);
             shell.layout = Node::Leaf(id);
             shell.focused = id;
             shell.recent = vec![id];
@@ -78,7 +74,7 @@ impl Shell {
         if restored {
             // A folder named on the command line opens beside what came back.
             let named = crate::EXPLICIT_WORKSPACE.load(std::sync::atomic::Ordering::Relaxed);
-            let open = shell.views.iter().any(|v| v.machine.is_none() && v.path == workspace);
+            let open = shell.views.iter().any(|v| v.path == workspace);
             if named && real_folder && !open {
                 shell.activate_path(workspace.clone(), window, cx);
             }
@@ -125,15 +121,14 @@ impl Shell {
     }
 
     /// A new view of `path`, with its own agent. It isn't in a pane yet.
-    pub(super) fn open_view(&mut self, path: PathBuf, machine: Option<crate::remote::Host>, window: &mut Window, cx: &mut Context<Self>) -> u64 {
-        self.open_saved_view(path, machine, None, window, cx)
+    pub(super) fn open_view(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        self.open_saved_view(path, None, window, cx)
     }
 
     /// A new view, reopening what `saved` had when there is one.
     pub(super) fn open_saved_view(
         &mut self,
         path: PathBuf,
-        machine: Option<crate::remote::Host>,
         saved: Option<&SavedView>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -141,7 +136,7 @@ impl Shell {
         let id = self.next_id;
         self.next_id += 1;
         let chat = saved.map(|s| s.chat.clone());
-        let gx = cx.new(|cx| Gx::new_restored(path.clone(), machine.clone(), chat, window, cx));
+        let gx = cx.new(|cx| Gx::new_restored(path.clone(), chat, window, cx));
         if let Some(saved) = saved {
             gx.update(cx, |gx, cx| gx.restore_view(saved, window, cx));
         }
@@ -184,16 +179,6 @@ impl Shell {
                     }
                     ShellEvent::OpenProject(path) => this.open_local_project(id, path.clone(), window, cx),
                     ShellEvent::NewBlankWorkspace => this.new_blank_workspace(id, window, cx),
-                    ShellEvent::SelectMachine(host) => {
-                        this.set_focus(id, window, cx);
-                        this.switcher = true;
-                        this.saved_hosts = crate::remote::load_hosts().unwrap_or_default();
-                        this.select_machine(Some(host.clone()), window, cx);
-                    }
-                    ShellEvent::OpenRemoteFolder(host, path) => {
-                        this.set_focus(id, window, cx);
-                        this.activate_remote(host.clone(), path.clone(), window, cx);
-                    }
                     ShellEvent::CycleWorkspace { back } => this.cycle(*back, window, cx),
                     ShellEvent::OpenCards => {
                         this.set_focus(id, window, cx);
@@ -260,7 +245,7 @@ impl Shell {
                 }
             }),
         ];
-        self.views.push(View { id, path, machine, gx, _subs: subs, snapshot: None });
+        self.views.push(View { id, path, gx, _subs: subs, snapshot: None });
         id
     }
 
@@ -270,9 +255,7 @@ impl Shell {
         self.recent.insert(0, id);
         if let Some(v) = self.view(id) {
             window.focus(&v.gx.read(cx).focus);
-            if v.machine.is_none() {
-                save_workspace(&v.path);
-            }
+            save_workspace(&v.path);
         }
         self.record_navigation(cx);
         cx.notify();
@@ -307,7 +290,7 @@ impl Shell {
 
     pub(super) fn open_local_project(&mut self, from: u64, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         // Reuse the initial chooser, but don't replace any open conversation.
-        let empty = self.view(from).is_some_and(|v| v.machine.is_none() && matches!(v.gx.read(cx).conv.status, Status::NeedsFolder));
+        let empty = self.view(from).is_some_and(|v| matches!(v.gx.read(cx).conv.status, Status::NeedsFolder));
         if empty && path.is_dir() && path != Path::new("/") {
             let path = path.canonicalize().unwrap_or(path);
             if let Some(view) = self.views.iter_mut().find(|v| v.id == from) {
@@ -356,16 +339,16 @@ impl Shell {
         let existing = self
             .views
             .iter()
-            .filter(|v| v.path == path && v.machine.is_none())
+            .filter(|v| v.path == path)
             .max_by_key(|v| (shown.contains(&v.id), v.gx.read(cx).has_busy_chat(cx)))
             .map(|v| v.id);
-        let id = existing.unwrap_or_else(|| self.open_view(path, None, window, cx));
+        let id = existing.unwrap_or_else(|| self.open_view(path, window, cx));
         self.show(id, window, cx);
     }
 
     pub(super) fn split(&mut self, at: u64, axis: Axis, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((path, machine)) = self.view(at).map(|v| (v.path.clone(), v.machine.clone())) else { return };
-        let id = self.open_view(path, machine, window, cx);
+        let Some(path) = self.view(at).map(|v| v.path.clone()) else { return };
+        let id = self.open_view(path, window, cx);
         self.layout.split(at, axis, id);
         self.zoomed = false;
         self.set_focus(id, window, cx);
@@ -375,7 +358,7 @@ impl Shell {
     /// this window is in and that hold no work.
     pub(super) fn sweep_worktrees(&self, cx: &mut Context<Self>) {
         let mut in_use = Vec::new();
-        for v in self.views.iter().filter(|v| v.machine.is_none()) {
+        for v in &self.views {
             let g = v.gx.read(cx);
             in_use.push(g.workspace.clone());
             in_use.extend(g.split_chats.iter().map(|(_, c)| c.read(cx).workspace.clone()));
@@ -394,15 +377,15 @@ impl Shell {
         self.hide(id, cx);
         // A spare idle conversation goes; one that's working, or the only
         // view of its folder, stays reachable from the switcher.
-        let (path, machine, busy) = match self.view(id) {
+        let (path, busy) = match self.view(id) {
             Some(v) => {
                 let view = v.gx.read(cx);
-                (v.path.clone(), v.machine.clone(), view.has_busy_chat(cx) || view.has_unsettled_file_edits()
+                (v.path.clone(), view.has_busy_chat(cx) || view.has_unsettled_file_edits()
                     || view.split_chats.iter().any(|(_, pane)| pane.read(cx).has_unsettled_file_edits()))
             }
             None => return,
         };
-        if !busy && self.views.iter().filter(|v| v.path == path && same_machine(v.machine.as_ref(), machine.as_ref())).count() > 1 {
+        if !busy && self.views.iter().filter(|v| v.path == path).count() > 1 {
             self.views.retain(|v| v.id != id);
             self.sweep_worktrees(cx);
         }
@@ -415,7 +398,7 @@ impl Shell {
     /// Another workspace (a whole gx: its chats and tools) in `path`, even
     /// if one is already open there.
     pub(super) fn new_workspace(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let id = self.open_view(path.canonicalize().unwrap_or(path), None, window, cx);
+        let id = self.open_view(path.canonicalize().unwrap_or(path), window, cx);
         self.show(id, window, cx);
     }
 
@@ -460,19 +443,11 @@ impl Shell {
     }
 
     pub(super) fn forget_folder(&mut self, path: &Path, cx: &mut Context<Self>) {
-        if let Some(machine) = &self.machine {
-            self.remote_projects = load_remote_projects();
-            if let Some(folders) = self.remote_projects.get_mut(&machine.target()) {
-                folders.retain(|folder| folder != path);
-            }
-            save_state("remote-projects", &serde_json::to_string(&self.remote_projects).unwrap_or_default());
-        } else {
-            self.projects = load_projects();
-            self.projects.retain(|project| project != path);
-            save_state("projects", &serde_json::to_string(&self.projects).unwrap_or_default());
-            self.branches.remove(path);
-            self.tasks.remove(path);
-        }
+        self.projects = load_projects();
+        self.projects.retain(|project| project != path);
+        save_state("projects", &serde_json::to_string(&self.projects).unwrap_or_default());
+        self.branches.remove(path);
+        self.tasks.remove(path);
         self.folder_actions = None;
         self.confirm_remove = None;
         cx.notify();
@@ -486,17 +461,11 @@ impl Shell {
         self.switcher = true;
         self.inbox = None;
         self.projects = load_projects();
-        self.remote_projects = load_remote_projects();
         self.folder_actions = None;
-        self.machine = self.view(self.focused).and_then(|view| view.machine.clone());
-        self.machine_menu = false;
-        self.saved_hosts = crate::remote::load_hosts().unwrap_or_default();
         self.confirm_remove = None;
         self.error = None;
         self.notice = None;
-        if self.machine.is_none() {
-            self.refresh_tasks(cx);
-        }
+        self.refresh_tasks(cx);
         window.focus(&self.focus);
         cx.notify();
     }

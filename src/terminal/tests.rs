@@ -41,7 +41,6 @@ fn dragging_above_the_viewport_copies_scrollback() {
         graphics: Default::default(),
         events: rx,
         title: String::new(),
-        remote: None,
         size: (12, 2),
         cell: (8., 16.),
         exited: false,

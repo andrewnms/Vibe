@@ -1,4 +1,4 @@
-//! Projects, task worktrees and machines: creating, merging and removing tasks.
+//! Projects and task worktrees: creating, merging and removing tasks.
 
 use super::*;
 
@@ -28,8 +28,7 @@ impl Shell {
         let titles: HashMap<PathBuf, String> = self
             .views
             .iter()
-            .filter(|v| v.machine.is_none())
-            .filter_map(|v| v.gx.read(cx).conv.title.clone().map(|t| (v.path.clone(), t)))
+                        .filter_map(|v| v.gx.read(cx).conv.title.clone().map(|t| (v.path.clone(), t)))
             .collect();
         let local = cx.background_executor().spawn(async move {
             let mut branches = HashMap::new();
@@ -49,7 +48,7 @@ impl Shell {
             (branches, tasks)
         });
         let mut projects = self.projects.clone();
-        projects.extend(self.views.iter().filter(|v| v.machine.is_none()).map(|v| v.path.clone()));
+        projects.extend(self.views.iter().map(|v| v.path.clone()));
         let background = cx.background_executor().spawn(async move { external_worktrees::discover(&projects) });
         cx.spawn(async move |this, cx| {
             let (mut branches, mut tasks) = local.await;
@@ -80,7 +79,7 @@ impl Shell {
 
     /// Whether a chat is working (or saving edits) in this folder right now.
     pub(super) fn folder_busy(&self, path: &Path, cx: &gpui::App) -> bool {
-        self.views.iter().filter(|v| v.machine.is_none()).any(|v| {
+        self.views.iter().any(|v| {
             let g = v.gx.read(cx);
             (g.workspace == path && (g.busy() || g.has_unsettled_file_edits()))
                 || g.split_chats.iter().any(|(_, chat)| {
@@ -196,7 +195,7 @@ impl Shell {
         let title = self
             .views
             .iter()
-            .filter(|v| v.machine.is_none() && v.path == wt.path)
+            .filter(|v| v.path == wt.path)
             .find_map(|v| v.gx.read(cx).conv.title.clone())
             .unwrap_or_else(|| wt.branch.trim_start_matches("gx/").to_string());
         if self.folder_busy(&wt.path, cx) {
@@ -236,14 +235,14 @@ impl Shell {
         self.confirm_remove = None;
         // Close its views first, so their agents and terminals stop. A pane
         // showing it shows the project instead.
-        let gone: Vec<u64> = self.views.iter().filter(|v| v.machine.is_none() && v.path == wt.path).map(|v| v.id).collect();
+        let gone: Vec<u64> = self.views.iter().filter(|v| v.path == wt.path).map(|v| v.id).collect();
         if !gone.is_empty() {
             let fallback = self
                 .views
                 .iter()
-                .find(|v| v.machine.is_none() && v.path == project && !self.layout.contains(v.id))
+                .find(|v| v.path == project && !self.layout.contains(v.id))
                 .map(|v| v.id)
-                .unwrap_or_else(|| self.open_view(project.clone(), None, window, cx));
+                .unwrap_or_else(|| self.open_view(project.clone(), window, cx));
             let mut used_fallback = false;
             for id in &gone {
                 if self.layout.contains(*id) {
@@ -296,94 +295,5 @@ impl Shell {
             }
         })
         .detach();
-    }
-
-    pub(super) fn activate_remote(&mut self, host: crate::remote::Host, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.remote_projects = load_remote_projects();
-        let projects = self.remote_projects.entry(host.target()).or_default();
-        projects.retain(|saved| *saved != path);
-        projects.insert(0, path.clone());
-        projects.truncate(MAX_PROJECTS);
-        if let Ok(text) = serde_json::to_string(&self.remote_projects) {
-            save_state("remote-projects", &text);
-        }
-        let existing = self.views.iter().rev()
-            .find(|view| view.path == path && same_machine(view.machine.as_ref(), Some(&host)))
-            .map(|view| view.id);
-        let id = existing.unwrap_or_else(|| self.open_view(path, Some(host), window, cx));
-        self.show(id, window, cx);
-    }
-
-    pub(super) fn choose_remote_folder(&mut self, host: crate::remote::Host, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_switcher(window, cx);
-        if let Some(view) = self.view(self.focused) {
-            view.gx.update(cx, |gx, cx| {
-                gx.open_remote_folder_input(host);
-                cx.notify();
-            });
-        }
-    }
-
-    pub(super) fn select_machine(&mut self, host: Option<crate::remote::Host>, window: &mut Window, cx: &mut Context<Self>) {
-        if host.is_none() && self.machine.is_some() {
-            self.refresh_tasks(cx);
-        }
-        self.machine = host.clone();
-        self.machine_menu = false;
-        self.folder_actions = None;
-        self.confirm_remove = None;
-        if let Some(host) = host.filter(|host| {
-            !self.remote_projects.contains_key(&host.target())
-                && !self.views.iter().any(|view| same_machine(view.machine.as_ref(), Some(host)))
-        }) {
-            self.choose_remote_folder(host, window, cx);
-        } else {
-            window.focus(&self.focus);
-        }
-        cx.notify();
-    }
-
-    pub(super) fn render_machine_selector(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let choice = self.machine.as_ref().map(|host| host.target()).unwrap_or_else(|| LOCAL_MACHINE.into());
-        let mut header = div().flex().flex_col().pb_1p5().mb_1().border_b_1().border_color(rgba(0x0000000d))
-            .child(menu_row("machine-picker".into(), false).flex().items_center().justify_between()
-                .gap_3()
-                .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).text_color(rgb(INK)).child("Workspace"))
-                .child(div().flex().items_center().gap_1().min_w_0()
-                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
-                        .text_size(px(11.5)).text_color(rgb(MUTED)).child(choice))
-                    .child(crate::ui::dropdown_chevron(MUTED)))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.machine_menu = !this.machine_menu;
-                    cx.notify();
-                })));
-        if self.machine_menu {
-            let mut hosts = self.saved_hosts.clone();
-            for view in &self.views {
-                if let Some(host) = &view.machine {
-                    if !hosts.iter().any(|other| same_machine(Some(other), Some(host))) {
-                        hosts.push(host.clone());
-                    }
-                }
-            }
-            for (index, host) in std::iter::once(None).chain(hosts.into_iter().map(Some)).enumerate() {
-                let selected = same_machine(self.machine.as_ref(), host.as_ref());
-                let name = host.as_ref().map(|host| host.target()).unwrap_or_else(|| LOCAL_MACHINE.into());
-                header = header.child(menu_row(ElementId::NamedInteger("machine".into(), index as u64), selected)
-                    .flex().justify_between().child(name)
-                    .child(div().text_color(rgb(ACCENT)).child(if selected { "✓" } else { "" }))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.select_machine(host.clone(), window, cx);
-                    })));
-            }
-            header = header.child(menu_row("machine-add".into(), false).child("Add or discover host…")
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.close_switcher(window, cx);
-                    if let Some(view) = this.view(this.focused) {
-                        view.gx.update(cx, |gx, cx| gx.show_remote_hosts(true, cx));
-                    }
-                })));
-        }
-        header
     }
 }

@@ -142,7 +142,7 @@ fn run(store: &Store, job: Job, befores: &mut HashMap<usize, String>) -> Done {
 #[derive(Default)]
 pub(crate) struct Checkpoints {
     worker: Option<Worker>,
-    /// The worker couldn't start here (a remote folder, home, turned off).
+    /// The worker couldn't start here (home, turned off).
     unavailable: bool,
     /// A prompt held back until its "before" checkpoint is taken: its
     /// `session/prompt` params, which turn, and when it goes regardless.
@@ -159,11 +159,7 @@ impl Gx {
     fn checkpoint_jobs(&mut self) -> Option<&mpsc::Sender<Job>> {
         let c = &mut self.checkpoints;
         if c.worker.is_none() && !c.unavailable {
-            c.worker = if self.remote_host.is_none() {
-                Store::for_workspace(&self.workspace).and_then(Worker::start)
-            } else {
-                None
-            };
+            c.worker = Store::for_workspace(&self.workspace).and_then(Worker::start);
             c.unavailable = c.worker.is_none();
         }
         c.worker.as_ref().map(|w| &w.jobs)

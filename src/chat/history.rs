@@ -1,8 +1,6 @@
 //! Every agent's conversations: the ones started in GX, which enter history
 //! before their adapter lists them, and the last list each agent gave.
 
-use std::path::Path;
-
 use super::*;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -45,7 +43,6 @@ const ASK_AGAIN: Duration = Duration::from_secs(60);
 #[derive(serde::Serialize, serde::Deserialize)]
 struct LocalChat {
     agent: String,
-    machine: Option<String>,
     row: SessionRow,
 }
 
@@ -82,27 +79,21 @@ impl History {
         }
     }
 
-    /// Every agent's chats on `machine`, newest first. `live` is the list
+    /// Every agent's chats, newest first. `live` is the list
     /// the pane's own agent is giving now.
-    fn rows_for(
-        &self,
-        machine: Option<&str>,
-        live: &[SessionRow],
-        hidden: &[String],
-    ) -> Vec<SessionRow> {
-        let on_machine = |entries: &'_ [LocalChat]| {
+    fn rows_for(&self, live: &[SessionRow], hidden: &[String]) -> Vec<SessionRow> {
+        let with_agent = |entries: &'_ [LocalChat]| {
             entries
                 .iter()
-                .filter(|entry| entry.machine.as_deref() == machine)
                 .map(|entry| SessionRow { agent: entry.agent.clone(), ..entry.row.clone() })
                 .collect::<Vec<_>>()
         };
         let mut seen: HashMap<(String, String), usize> = HashMap::new();
         let mut rows: Vec<SessionRow> = Vec::new();
-        for mut row in on_machine(&self.rows)
+        for mut row in with_agent(&self.rows)
             .into_iter()
             .chain(live.iter().cloned())
-            .chain(on_machine(&self.listed))
+            .chain(with_agent(&self.listed))
         {
             if hidden.contains(&row.id) {
                 continue;
@@ -132,27 +123,15 @@ impl History {
         rows
     }
 
-    /// Keep what `agent` listed. A remote agent's list is only for one
-    /// `folder`, so the other folders' chats stay.
-    pub(crate) fn set_listed(
-        &mut self,
-        agent: &str,
-        machine: Option<&str>,
-        folder: Option<&Path>,
-        rows: &[SessionRow],
-    ) {
-        let replaced = |entry: &LocalChat| {
-            entry.agent == agent
-                && entry.machine.as_deref() == machine
-                && folder.is_none_or(|folder| Path::new(&entry.row.cwd) == folder)
-        };
+    /// Keep what `agent` listed.
+    pub(crate) fn set_listed(&mut self, agent: &str, rows: &[SessionRow]) {
+        let replaced = |entry: &LocalChat| entry.agent == agent;
         if self.listed.iter().filter(|entry| replaced(entry)).map(|entry| &entry.row).eq(rows) {
             return;
         }
         self.listed.retain(|entry| !replaced(entry));
         self.listed.extend(rows.iter().map(|row| LocalChat {
             agent: agent.to_string(),
-            machine: machine.map(str::to_string),
             row: row.clone(),
         }));
         self.save();
@@ -222,7 +201,7 @@ pub(crate) fn ask_other_agents(current: String, cwd: PathBuf, cx: &mut App) {
                         .iter()
                         .flat_map(|page| listed_rows(agent.id(), page, &history.titles))
                         .collect();
-                    history.set_listed(agent.id(), None, None, &rows);
+                    history.set_listed(agent.id(), &rows);
                 })
                 .ok();
             })
@@ -289,7 +268,6 @@ impl Gx {
         self.titles.insert(id.clone(), title.clone());
         self.conv.title = Some(title);
         let agent = self.conv.agent.id().to_string();
-        let machine = self.remote_host.as_ref().map(remote::Host::target);
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default();
@@ -301,33 +279,23 @@ impl Gx {
             updated: Some(timestamp.as_secs().to_string()),
         };
         history.rows.retain(|entry| {
-            entry.agent != agent || entry.machine != machine || entry.row.id != row.id
+            entry.agent != agent || entry.row.id != row.id
         });
         history.rows.insert(
             0,
-            LocalChat {
-                agent,
-                machine,
-                row,
-            },
+            LocalChat { agent, row },
         );
         history.save();
     }
 
     pub(crate) fn history_rows(&self, cx: &App) -> Vec<SessionRow> {
-        let machine = self.remote_host.as_ref().map(remote::Host::target);
-        cx.global::<History>().rows_for(
-            machine.as_deref(),
-            &self.sessions,
-            &self.hidden,
-        )
+        cx.global::<History>().rows_for(&self.sessions, &self.hidden)
     }
 
     pub(crate) fn forget_history(&self, id: &str, cx: &mut Context<Self>) {
-        let machine = self.remote_host.as_ref().map(remote::Host::target);
         let history = cx.global_mut::<History>();
-        history.rows.retain(|entry| entry.machine != machine || entry.row.id != id);
-        history.listed.retain(|entry| entry.machine != machine || entry.row.id != id);
+        history.rows.retain(|entry| entry.row.id != id);
+        history.listed.retain(|entry| entry.row.id != id);
         history.set_title(id, None);
         history.save();
     }
@@ -497,7 +465,6 @@ mod tests {
         let mut history = History {
             rows: vec![LocalChat {
                 agent: "codex".into(),
-                machine: None,
                 row: row("new", "/worktrees/new", "Fix tunnel sharing", "1796360400"),
             }],
             ..History::default()
@@ -508,21 +475,19 @@ mod tests {
             "Please check the build",
             "2026-11-01T12:00:00Z",
         );
-        let rows = history.rows_for(None, &[old.clone()], &[]);
+        let rows = history.rows_for(&[old.clone()], &[]);
         assert_eq!(
             rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
             ["new", "old"]
         );
         assert_eq!(rows[0].cwd, "/worktrees/new");
         assert_eq!(rows[1].title, "Check the build");
-        assert!(history.rows_for(Some("server"), &[], &[]).is_empty());
         // Another agent's chats show beside the live agent's.
         history.listed.push(LocalChat {
             agent: "claude".into(),
-            machine: None,
             row: row("other", "/repo", "Fix login", "2026-10-01T12:00:00Z"),
         });
-        let rows = history.rows_for(None, &[old.clone()], &[]);
+        let rows = history.rows_for(&[old.clone()], &[]);
         assert_eq!(
             rows.iter().map(|row| (row.agent.as_str(), row.id.as_str())).collect::<Vec<_>>(),
             [("codex", "new"), ("codex", "old"), ("claude", "other")]
@@ -536,7 +501,7 @@ mod tests {
             "Original prompt",
             "2026-11-02T12:00:00Z",
         );
-        let rows = history.rows_for(None, &[old, stale], &[]);
+        let rows = history.rows_for(&[old, stale], &[]);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].title, "Public links");
     }

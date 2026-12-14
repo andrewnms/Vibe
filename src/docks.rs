@@ -9,14 +9,13 @@
 
 use std::collections::HashMap;
 
-use gpui::{div, prelude::*, AnyElement, Context, CursorStyle, MouseButton, Render, SharedString, Window};
-use serde_json::{json, Value};
+use gpui::{div, prelude::*, AnyElement, Context, CursorStyle, MouseButton, SharedString, Window};
+use serde_json::Value;
 
 use crate::{
     theme::{px, rgb, rgba},
     app_state::{load_state, save_state},
     chat::Gx,
-    ui::{ACCENT, FAINT, INK, MUTED},
     workbench::Doc,
 };
 
@@ -49,10 +48,6 @@ impl Tool {
 
     pub(crate) fn can_tab(self) -> bool {
         self != Tool::Workbench
-    }
-
-    pub(crate) fn dragged(self) -> DraggedTool {
-        DraggedTool { tool: self, label: self.label().into() }
     }
 
     fn default_side(self) -> Side {
@@ -136,27 +131,6 @@ impl Docks {
         self.place.get(&t).copied().unwrap_or(t.default_side())
     }
 
-    fn save_place(&self) {
-        save_state("docks", &self.saved_place().to_string());
-    }
-
-    fn saved_place(&self) -> Value {
-        let mut map: serde_json::Map<String, Value> = self.place.iter().map(|(t, s)| (t.id().to_string(), json!(s.id()))).collect();
-        map.insert("tabs".into(), json!(self.tabbed.iter().map(|t| t.id()).collect::<Vec<_>>()));
-        Value::Object(map)
-    }
-
-    fn tab(&mut self, t: Tool) {
-        if t.can_tab() && !self.tabbed.contains(&t) {
-            self.tabbed.push(t);
-        }
-    }
-
-    fn dock(&mut self, t: Tool, side: Side) {
-        self.tabbed.retain(|tool| *tool != t);
-        self.place.insert(t, side);
-    }
-
     fn occupies(&self, t: Tool, side: Side) -> bool {
         !self.tabbed.contains(&t) && self.side(t) == side
     }
@@ -166,29 +140,6 @@ impl Docks {
         put("panel_width", self.left_w);
         put("panel_width_right", self.right_w);
         put("bottom_height", self.bottom_h);
-    }
-}
-
-/// A tool being dragged by its grip to another dock.
-#[derive(Clone)]
-pub struct DraggedTool {
-    tool: Tool,
-    label: SharedString,
-}
-
-impl Render for DraggedTool {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .px_3()
-            .py_1p5()
-            .rounded_lg()
-            .bg(rgb(0xffffff))
-            .border_1()
-            .border_color(rgba(0x0000001a))
-            .shadow_lg()
-            .text_size(px(12.5))
-            .text_color(rgb(INK))
-            .child(self.label.clone())
     }
 }
 
@@ -211,13 +162,6 @@ impl Gx {
             self.bench.doc = None;
             self.show_conversation_with_tabs();
         }
-    }
-
-    pub(crate) fn move_tool_to_tab(&mut self, t: Tool) {
-        if !t.can_tab() || self.bench.file_busy { return; }
-        self.docks.tab(t);
-        self.docks.save_place();
-        self.activate_tool_tab(t);
     }
 
     pub fn tool_open(&self, t: Tool) -> bool {
@@ -257,91 +201,6 @@ impl Gx {
     /// The tool showing in a dock.
     pub fn tool_at(&self, side: Side) -> Option<Tool> {
         Tool::ALL.into_iter().find(|t| self.tool_open(*t) && self.docks.occupies(*t, side))
-    }
-
-    fn move_tool(&mut self, t: Tool, side: Side) {
-        self.docks.dock(t, side);
-        self.dismiss_tool_tab(t);
-        self.docks.save_place();
-        if self.tool_open(t) {
-            self.make_room(t);
-        }
-    }
-
-    /// The handle in a tool's header that drags it to another dock.
-    pub fn tool_grip(&self, t: Tool) -> impl IntoElement {
-        div()
-            .id(SharedString::from(format!("grip-{}", t.id())))
-            .flex_none()
-            .w(px(14.))
-            .h(px(22.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_sm()
-            .text_size(px(11.))
-            .text_color(rgb(FAINT))
-            .hover(|s| s.text_color(rgb(MUTED)))
-            .cursor(CursorStyle::OpenHand)
-            .child("⠿")
-            .on_drag(t.dragged(), |d, _, _, cx| cx.new(|_| d.clone()))
-    }
-
-    /// While a tool is dragged: the three docks and the main tab strip.
-    pub fn render_drop_zones(&self, top: f32, tabs: (f32, f32, f32), cx: &mut Context<Self>) -> AnyElement {
-        let zone = |side: Side| {
-            let label = match side {
-                Side::Left => "Left",
-                Side::Right => "Right",
-                Side::Bottom => "Bottom",
-            };
-            let el = div()
-                .id(SharedString::from(format!("drop-{}", side.id())))
-                .absolute()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_xl()
-                .border_1()
-                .border_color(rgba(0x4a6cf733))
-                .bg(rgba(0x4a6cf70d))
-                .text_size(px(12.))
-                .text_color(rgb(ACCENT))
-                .drag_over::<DraggedTool>(|s, _, _, _| s.bg(rgba(0x4a6cf726)).border_color(rgba(0x4a6cf799)))
-                .on_drop(cx.listener(move |this, d: &DraggedTool, _, cx| {
-                    this.move_tool(d.tool, side);
-                    cx.notify();
-                }))
-                .child(label);
-            match side {
-                Side::Left => el.left(px(10.)).top(px(top + 10.)).bottom(px(10.)).w(px(150.)),
-                Side::Right => el.right(px(10.)).top(px(top + 10.)).bottom(px(10.)).w(px(150.)),
-                Side::Bottom => el.left(px(170.)).right(px(170.)).bottom(px(10.)).h(px(120.)),
-            }
-        };
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .bg(rgba(0xffffff66))
-            .child(zone(Side::Left))
-            .child(zone(Side::Right))
-            .child(zone(Side::Bottom))
-            .child(div().id("drop-main-tabs").absolute()
-                .left(px(tabs.0)).top(px(tabs.1)).w(px(tabs.2)).h(px(36.))
-                .flex().items_center().justify_center().rounded_md()
-                .border_1().border_color(rgba(0x4a6cf766)).bg(rgba(0x4a6cf71a))
-                .text_size(px(12.)).text_color(rgb(ACCENT))
-                .can_drop(|d, _, _| d.downcast_ref::<DraggedTool>().is_some_and(|d| d.tool.can_tab()))
-                .drag_over::<DraggedTool>(|s, _, _, _| s.bg(rgba(0x4a6cf733)).border_color(rgb(ACCENT)))
-                .on_drop(cx.listener(|this, d: &DraggedTool, window, cx| {
-                    this.move_tool_to_tab(d.tool);
-                    window.focus(&this.focus);
-                    cx.notify();
-                }))
-                .child("Open as tab"))
-            .into_any_element()
     }
 
     pub(crate) fn render_tool_tab(&mut self, t: Tool, w: f32, h: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -408,47 +267,7 @@ impl Gx {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tabbing_multiple_tools_frees_their_docks_without_duplicates() {
-        let mut docks = Docks::default();
-        docks.dock(Tool::Reels, Side::Left);
-        for tool in [Tool::Reels, Tool::Terminal, Tool::Reels, Tool::Workbench] {
-            docks.tab(tool);
-        }
-        assert_eq!(docks.tabbed, [Tool::Reels, Tool::Terminal]);
-        for tool in [Tool::Reels, Tool::Terminal] {
-            assert!(Side::ALL.into_iter().all(|side| !docks.occupies(tool, side)));
-        }
-        assert!(docks.occupies(Tool::Workbench, Side::Left));
-        assert_eq!(docks.side(Tool::Reels), Side::Left);
-    }
-
-    #[test]
-    fn dragging_back_to_a_dock_keeps_the_other_tabs() {
-        let mut docks = Docks::default();
-        docks.tab(Tool::Reels);
-        docks.tab(Tool::Terminal);
-        docks.dock(Tool::Reels, Side::Bottom);
-        assert_eq!(docks.tabbed, [Tool::Terminal]);
-        assert!(docks.occupies(Tool::Reels, Side::Bottom));
-        assert!(!docks.occupies(Tool::Reels, Side::Right));
-        assert!(!docks.occupies(Tool::Terminal, Side::Bottom));
-    }
-
-    #[test]
-    fn saved_layout_restores_tabs_and_accepts_existing_dock_settings() {
-        let old = json!({"reels": "left", "terminal": "left"});
-        let mut docks = Docks::from_saved(&old);
-        assert!(docks.tabbed.is_empty());
-        assert!(docks.occupies(Tool::Reels, Side::Left));
-        docks.tab(Tool::Terminal);
-        docks.tab(Tool::Reels);
-        let restored = Docks::from_saved(&docks.saved_place());
-        assert_eq!(restored.tabbed, [Tool::Terminal, Tool::Reels]);
-        assert_eq!(restored.side(Tool::Reels), Side::Left);
-        assert_eq!(restored.side(Tool::Terminal), Side::Left);
-    }
+    use serde_json::json;
 
     #[test]
     fn saved_tabs_ignore_unknown_tools_duplicates_and_the_file_tree() {

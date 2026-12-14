@@ -28,7 +28,7 @@ impl Gx {
             }
         }
         if self.shown {
-            let usage = (self.conv.agent.id().to_string(), crate::agent_usage::reading(&self.conv.agent, self.remote_host.is_some()));
+            let usage = (self.conv.agent.id().to_string(), crate::agent_usage::reading(&self.conv.agent));
             if self.usage_reading.as_ref() != Some(&usage) {
                 self.usage_reading = Some(usage);
                 cx.notify();
@@ -37,8 +37,7 @@ impl Gx {
         self.tick_code_search(cx);
         self.tick_workbench(cx);
         self.tick_terminal(cx);
-        let mut changed = self.tick_auth() | self.tick_reconnect() | self.tick_agent_connection();
-        let login_due = self.tick_remote_login(cx);
+        let mut changed = self.tick_auth() | self.tick_agent_connection();
         let (checkpoints_changed, checkpoint_due) = self.tick_checkpoints(cx);
         changed |= checkpoints_changed;
         let incoming = self.conv.acp.as_ref().map(|a| a.drain()).unwrap_or_default();
@@ -47,27 +46,10 @@ impl Gx {
             match msg {
                 Incoming::Message(v) => self.handle(v, cx),
                 Incoming::Closed(why) => {
-                    // OpenSSH exits with 255 when the connection itself dropped.
-                    let dropped = self.remote_host.is_some()
-                        && self.conv.acp.as_mut().and_then(Acp::exit_code) == Some(255);
-                    let ssh_said = self.conv.acp.as_ref().and_then(|a| a.stderr_tail(6)).unwrap_or_default();
                     self.conv.acp = None;
                     self.side_task_failed("The agent stopped");
                     self.cancel_session_refresh();
-                    let reopen = self.conv.session_id.clone()
-                        .filter(|_| dropped && (self.conv.can_load_sessions || self.reconnect_tries > 0));
-                    if let Some(id) = reopen.filter(|_| (self.reconnect_tries as usize) < RECONNECT_AFTER.len()) {
-                        let wait = RECONNECT_AFTER[self.reconnect_tries as usize];
-                        self.reconnect_tries += 1;
-                        self.reconnect = Some((Instant::now() + wait, id));
-                        let host = self.remote_host.as_ref().map(|h| h.target()).unwrap_or_default();
-                        self.conv.status = Status::Failed(format!(
-                            "Lost the connection to {host}. Reconnecting in {} seconds…", wait.as_secs()
-                        ));
-                    } else if let Some(host) = self.remote_host.as_ref().filter(|_| dropped) {
-                        // SSH couldn't connect or lost the host: say what to do about it.
-                        self.conv.status = Status::Failed(crate::remote::connection_error(&host.target(), &host.address, &ssh_said));
-                    } else if !matches!(self.conv.status, Status::Failed(_)) {
+                    if !matches!(self.conv.status, Status::Failed(_)) {
                         let hint = damaged_download_hint(&why);
                         self.conv.status = Status::Failed(why + &hint);
                     }
@@ -139,9 +121,6 @@ impl Gx {
         // Sleep until the next thing due here; anything from another thread
         // (agent, terminal, tool calls, window activation) pokes `wake` sooner.
         let mut next = self.workbench_next_poll();
-        for due in self.reconnect.as_ref().map(|(at, _)| *at).into_iter().chain(login_due) {
-            next = next.min(due.saturating_duration_since(now));
-        }
         // Safety net for the few things still polled (the Reels page, a
         // dialog's answer): a second in front, rarely in the background.
         next = next.min(Duration::from_secs(1));
@@ -248,8 +227,6 @@ impl Gx {
             Pending::Init => match error {
                 Some(e) => self.conv.status = Status::Failed(self.with_stderr(e)),
                 None => {
-                    // The agent is back; a later drop starts the retries over.
-                    self.reconnect_tries = 0;
                     self.conv.auth_methods = AuthMethod::parse_all(result);
                     let caps = &result["agentCapabilities"];
                     self.conv.can_load_sessions = caps["loadSession"].as_bool().unwrap_or(false);
@@ -321,11 +298,9 @@ impl Gx {
                     self.sessions.clear();
                 }
                 let mut seen: HashSet<_> = self.sessions.iter().map(|s| s.id.clone()).collect();
-                let remote = self.remote_host.is_some();
                 let mut rows = history::listed_rows(self.conv.agent.id(), result, &self.titles);
                 rows.retain(|row| {
-                    !(remote && std::path::Path::new(&row.cwd) != self.workspace)
-                        && !self.hidden.contains(&row.id)
+                    !self.hidden.contains(&row.id)
                         && seen.insert(row.id.clone())
                 });
                 self.sessions.extend(rows);
@@ -334,9 +309,7 @@ impl Gx {
                     self.sessions_loading = true;
                     self.conv.request("session/list", json!({"cursor": cursor}), Pending::List { cursors });
                 } else {
-                    let machine = self.remote_host.as_ref().map(remote::Host::target);
-                    let folder = remote.then_some(self.workspace.as_path());
-                    cx.global_mut::<history::History>().set_listed(self.conv.agent.id(), machine.as_deref(), folder, &self.sessions);
+                    cx.global_mut::<history::History>().set_listed(self.conv.agent.id(), &self.sessions);
                 }
             }
             Pending::Load => {

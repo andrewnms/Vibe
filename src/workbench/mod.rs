@@ -75,8 +75,6 @@ const EDIT_MAX_BYTES: usize = 2_000_000;
 /// Images can be larger than source files while still being reasonable to preview.
 const MEDIA_PREVIEW_MAX_BYTES: usize = 20_000_000;
 const AUTO_SAVE_DELAY: Duration = Duration::from_secs(1);
-/// How often an open remote file is checked for changes on the host.
-const REMOTE_FOLLOW_EVERY: Duration = Duration::from_secs(3);
 const FILE_TREE_CHECK_INTERVAL: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -452,13 +450,6 @@ pub struct Workbench {
     tree: Option<Vec<Node>>,
     file_rows: Arc<Vec<(Node, usize)>>,
     files_scroll: gpui::UniformListScrollHandle,
-    /// A remote Files tree's entries, kept to add folders listed later.
-    tree_paths: Vec<String>,
-    /// Folders the Files tree lists only in part ("" for the top level);
-    /// on a remote host, opening one lists the rest of it.
-    tree_partial: HashSet<String>,
-    /// Folders being listed on their own now.
-    tree_loading_dirs: HashSet<String>,
     tree_dirs: Option<Arc<TreeDirectories>>,
     last_tree_check: Option<Instant>,
     file_menu: Option<FileMenu>,
@@ -473,14 +464,6 @@ pub struct Workbench {
     file_tab_scroll: ScrollHandle,
     pub editing_code: bool,
     last_disk_check: Option<Instant>,
-    /// Checking whether the open remote file changed on the host.
-    following: bool,
-    /// The remote host stopped answering; set until a poll gets through,
-    /// so the outage is reported once rather than on every poll.
-    offline: Option<String>,
-    /// The last fingerprint of a remote folder outside git (see
-    /// [`Directory::remote_tree_fingerprint`]).
-    tree_fingerprint: Option<String>,
     loading_tree: bool,
     /// The file list was asked for since the folder last changed.
     tree_requested: bool,
@@ -497,15 +480,8 @@ pub struct FileBuffer {
     saved: String,
     code_scroll: ScrollHandle,
     mtime: Option<SystemTime>,
-    remote_save: Option<RemoteSave>,
     save_conflict: bool,
     save_due: Option<Instant>,
-    close_when_saved: bool,
-}
-
-struct RemoteSave {
-    result: mpsc::Receiver<(String, Result<(), String>)>,
-    quiet: bool,
 }
 
 impl FileBuffer {
@@ -519,30 +495,15 @@ impl FileBuffer {
 
     fn auto_save_ready(&self, now: Instant) -> bool {
         self.save_due.is_some_and(|due| now >= due)
-            && self.remote_save.is_none()
             && self.code.ime_marked().is_none()
     }
 
     fn save(&mut self, dir: &Directory, quiet: bool) -> Option<String> {
-        if self.remote_save.is_some() {
-            return None;
-        }
         self.save_due = None;
         if !self.dirty() || (quiet && self.save_conflict) {
             return None;
         }
         let v = self.viewing.as_ref()?;
-        if dir.host.is_some() {
-            let (dir, rel) = (dir.clone(), v.path.clone());
-            let (before, after) = (self.saved.clone(), self.code.text.clone());
-            let (tx, rx) = mpsc::channel();
-            self.remote_save = Some(RemoteSave { result: rx, quiet });
-            std::thread::spawn(move || {
-                let result = dir.write_remote_file(&rel, before, &after);
-                let _ = tx.send((after, result));
-            });
-            return (!quiet).then(|| "Saving to remote host…".into());
-        }
         let path = dir.path.join(&v.path);
         let name = file_name(&v.path);
         match save_local_file(&path, self.saved.as_bytes(), self.code.text.as_bytes()) {
@@ -558,28 +519,6 @@ impl FileBuffer {
             }
             Err(e) => Some(format!("Couldn't save {name}: {e}")),
         }
-    }
-
-    fn poll_save(&mut self, notice: &mut Option<String>) -> bool {
-        let Some(save) = &self.remote_save else { return false };
-        let message = match save.result.try_recv() {
-            Ok((text, Ok(()))) => {
-                self.save_conflict = false;
-                self.saved = text;
-                (!save.quiet).then(|| "Saved to remote host".into())
-            }
-            Ok((_, Err(error))) => {
-                self.save_conflict = error.contains("The file changed on the host.");
-                Some(error)
-            }
-            Err(mpsc::TryRecvError::Disconnected) => Some("The remote save stopped unexpectedly".into()),
-            Err(mpsc::TryRecvError::Empty) => return false,
-        };
-        if message.is_some() {
-            *notice = message;
-        }
-        self.remote_save = None;
-        true
     }
 }
 

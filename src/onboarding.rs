@@ -27,7 +27,7 @@ fn claim_first_run() -> bool {
 
 impl Gx {
     pub(crate) fn prepare_onboarding(&mut self, _window: &gpui::Window, cx: &mut Context<Self>) {
-        if self.onboarding.is_none() && self.shown && self.remote_host.is_none() && claim_first_run() {
+        if self.onboarding.is_none() && self.shown && claim_first_run() {
             self.onboarding = Some(Onboarding);
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(Duration::from_millis(1800)).await;

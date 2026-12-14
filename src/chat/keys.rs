@@ -201,11 +201,7 @@ impl Gx {
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &NewWindow, _, cx| {
-            let ws = if this.remote_host.is_some() {
-                load_state("workspace").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
-            } else {
-                this.workspace.clone()
-            };
+            let ws = this.workspace.clone();
             cx.defer(move |cx| { open_main_window(ws, false, cx); });
         }))
         .on_action(cx.listener(|this, _: &OpenShortcuts, _, cx| {

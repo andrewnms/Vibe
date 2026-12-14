@@ -104,7 +104,6 @@ pub struct Session {
     graphics: Arc<std::sync::Mutex<crate::kitty::Graphics>>,
     events: Receiver<Event>,
     title: String,
-    remote: Option<crate::remote::Host>,
     size: (usize, usize),
     cell: (f32, f32),
     exited: bool,

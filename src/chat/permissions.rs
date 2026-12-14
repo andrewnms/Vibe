@@ -7,13 +7,9 @@ use crate::access::{self, Access};
 
 impl Gx {
     /// Where the project default is kept: a task's worktree shares its
-    /// project's, and a remote folder is named with its host, user and port,
-    /// so `dev@box` and `root@box` don't share a level.
+    /// project's.
     fn access_project(&self) -> String {
-        match &self.remote_host {
-            Some(host) => format!("{}:{}", host.target(), self.workspace.display()),
-            None => crate::shell::project_of(&self.workspace).to_string_lossy().into_owned(),
-        }
+        crate::shell::project_of(&self.workspace).to_string_lossy().into_owned()
     }
 
     /// A conversation started or reopened: use what it was set to, or else

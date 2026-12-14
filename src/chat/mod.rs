@@ -52,7 +52,7 @@ use crate::{
     docks,
     editor::{self, Editor, EditorHost, PromptElement, Unit},
     file_icons, inbox, keymap, mcp, md, media, open_main_window, panels,
-    reels, registry, remote, select, session, shell, swipe, terminal,
+    reels, registry, select, session, shell, swipe, terminal,
     theme::{self, px, rgb, rgba, Appearance},
     themes,
     ui::*,
@@ -118,7 +118,6 @@ pub(crate) const EMPTY_CHAT: u64 = u64::MAX;
 pub(crate) struct Gx {
     /// The conversation itself: the agent, its settings and the transcript.
     pub(crate) conv: engine::Conversation,
-    pub(crate) remote_host: Option<remote::Host>,
     pub(crate) workspace: PathBuf,
     /// What the title shows for this folder: "project" or "project › task".
     pub(crate) place: String,
@@ -151,11 +150,6 @@ pub(crate) struct Gx {
     pub(crate) restoring: bool,
     /// The one loading was picked from history, with another agent's.
     pub(crate) opening_chat: bool,
-    /// The SSH connection to a remote agent dropped: when to start it again
-    /// and which conversation to reopen then.
-    pub(crate) reconnect: Option<(Instant, String)>,
-    /// Reconnects tried since the agent last started cleanly.
-    pub(crate) reconnect_tries: u32,
     pub(crate) active: usize,
 
     pub(crate) model_menu: bool,
@@ -275,7 +269,6 @@ pub(crate) struct Gx {
     /// A link clicked in a reply, with where the menu should open.
     pub(crate) link_menu: Option<LinkMenu>,
     pub(crate) term: terminal::Terminal,
-    pub(crate) remote: panels::RemotePicker,
     /// The built-in MCP server that lets the agent use the terminal.
     pub(crate) terminal_mcp: Option<terminal::mcp::Server>,
 

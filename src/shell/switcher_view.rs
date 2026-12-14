@@ -4,17 +4,12 @@ use super::*;
 
 impl Shell {
     pub(super) fn render_switcher(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let active_path = self.view(self.focused)
-            .filter(|view| same_machine(view.machine.as_ref(), self.machine.as_ref()))
-            .map(|view| &view.path);
-        let active_project = active_path.filter(|_| self.machine.is_none()).and_then(|path| {
+        let active_path = self.view(self.focused).map(|view| &view.path);
+        let active_project = active_path.and_then(|path| {
             self.tasks.iter().find(|(_, tasks)| tasks.iter().any(|task| task.path == *path))
                 .map(|(project, _)| project)
         });
-        let mut folders = match &self.machine {
-            Some(host) => self.remote_projects.get(&host.target()).cloned().unwrap_or_default(),
-            None => self.projects.clone(),
-        };
+        let mut folders = self.projects.clone();
         if let Some(index) = folders.iter().position(|path| Some(path) == active_project.or(active_path)) {
             folders[..=index].rotate_right(1);
         }
@@ -22,9 +17,8 @@ impl Shell {
         let mut list = div().id("switcher-list").flex().flex_col().gap_0p5().min_h_0()
             .max_h(max_list_height).overflow_y_scroll();
 
-        // The open workspaces on the selected machine.
-        let views: Vec<_> = self.views.iter()
-            .filter(|view| same_machine(view.machine.as_ref(), self.machine.as_ref())).collect();
+        // The open workspaces.
+        let views: Vec<_> = self.views.iter().collect();
         let active_saved = active_project.or(active_path).is_some_and(|path| folders.contains(path));
         if !views.is_empty() && (views.len() > 1 || !active_saved) {
             list = list.child(switcher_label("Open workspaces"));
@@ -89,7 +83,7 @@ impl Shell {
         }
 
         let external = |wt: &Worktree| self.external_worktrees.iter().any(|w| w.tree.path == wt.path);
-        if self.machine.is_none() && folders.iter().any(|path| self.tasks.get(path).is_some_and(|tasks| tasks.iter().any(|wt| !external(wt)))) {
+        if folders.iter().any(|path| self.tasks.get(path).is_some_and(|tasks| tasks.iter().any(|wt| !external(wt)))) {
             list = list.child(switcher_label("Worktrees").mt_2());
             for (pi, project) in folders.iter().enumerate() {
                 for (ti, wt) in self.tasks.get(project).into_iter().flatten().enumerate() {
@@ -113,41 +107,39 @@ impl Shell {
             }
         }
 
-        if self.machine.is_none() {
-            for source in [WorktreeSource::Codex, WorktreeSource::Claude] {
-                let entries: Vec<_> = self.external_worktrees.iter().filter(|w| w.source == source).collect();
-                if entries.is_empty() { continue; }
-                list = list.child(switcher_label(source.label()).mt_2());
-                for (index, entry) in entries.into_iter().enumerate() {
-                    let path = entry.tree.path.clone();
-                    let name = if source == WorktreeSource::Codex {
-                        format!("{}/{}", path.parent().map(folder_name).unwrap_or_default(), folder_name(&path))
-                    } else { folder_name(&path) };
-                    let title = format!("{} › {name}", folder_name(&entry.project));
-                    let branch = if entry.tree.branch == "detached" { "Detached HEAD" } else { &entry.tree.branch };
-                    list = list.child(menu_row(ElementId::Name(format!("external-{source:?}-{index}").into()), active_path == Some(&path))
-                        .flex().items_center().gap_2p5()
-                        .child(line_icon("icons/branch.svg", MUTED))
-                        .child(div().flex_1().min_w_0().flex().flex_col()
-                            .child(div().text_color(rgb(INK)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
-                            .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(branch.to_string()))
-                            .child(div().text_size(px(10.)).text_color(rgb(FAINT)).overflow_hidden().whitespace_nowrap().text_ellipsis()
-                                .child(path.to_string_lossy().to_string())))
-                        .child(div().flex_none().text_size(px(11.)).text_color(rgb(ACCENT)).child("Open"))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            if path.is_dir() {
-                                this.activate_path(path.clone(), window, cx);
-                            } else {
-                                this.error = Some("This worktree no longer exists.".into());
-                                this.refresh_tasks(cx);
-                                cx.notify();
-                            }
-                        })));
-                }
+        for source in [WorktreeSource::Codex, WorktreeSource::Claude] {
+            let entries: Vec<_> = self.external_worktrees.iter().filter(|w| w.source == source).collect();
+            if entries.is_empty() { continue; }
+            list = list.child(switcher_label(source.label()).mt_2());
+            for (index, entry) in entries.into_iter().enumerate() {
+                let path = entry.tree.path.clone();
+                let name = if source == WorktreeSource::Codex {
+                    format!("{}/{}", path.parent().map(folder_name).unwrap_or_default(), folder_name(&path))
+                } else { folder_name(&path) };
+                let title = format!("{} › {name}", folder_name(&entry.project));
+                let branch = if entry.tree.branch == "detached" { "Detached HEAD" } else { &entry.tree.branch };
+                list = list.child(menu_row(ElementId::Name(format!("external-{source:?}-{index}").into()), active_path == Some(&path))
+                    .flex().items_center().gap_2p5()
+                    .child(line_icon("icons/branch.svg", MUTED))
+                    .child(div().flex_1().min_w_0().flex().flex_col()
+                        .child(div().text_color(rgb(INK)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
+                        .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(branch.to_string()))
+                        .child(div().text_size(px(10.)).text_color(rgb(FAINT)).overflow_hidden().whitespace_nowrap().text_ellipsis()
+                            .child(path.to_string_lossy().to_string())))
+                    .child(div().flex_none().text_size(px(11.)).text_color(rgb(ACCENT)).child("Open"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if path.is_dir() {
+                            this.activate_path(path.clone(), window, cx);
+                        } else {
+                            this.error = Some("This worktree no longer exists.".into());
+                            this.refresh_tasks(cx);
+                            cx.notify();
+                        }
+                    })));
             }
-            if self.external_loading {
-                list = list.child(div().px_2().py_1().text_size(px(11.)).text_color(rgb(MUTED)).child("Looking for Codex and Claude worktrees…"));
-            }
+        }
+        if self.external_loading {
+            list = list.child(div().px_2().py_1().text_size(px(11.)).text_color(rgb(MUTED)).child("Looking for Codex and Claude worktrees…"));
         }
 
         let status = self
@@ -156,9 +148,6 @@ impl Shell {
             .map(|w| (w, MUTED))
             .or_else(|| self.error.clone().map(|e| (e, DANGER)))
             .or_else(|| self.notice.clone().map(|n| (n, BODY)));
-        let open_machine = self.machine.clone();
-        let local = open_machine.is_none();
-        let open_label = if local { "Open folder…" } else { "Open remote folder…" };
         let footer = div()
             .flex()
             .flex_col()
@@ -175,20 +164,14 @@ impl Shell {
                     .items_center()
                     .gap_1()
                     .child(div().flex_1())
-                    .when(local, |row| {
-                        row.child(
-                            footer_button("new-blank-workspace".into(), false)
-                                .child("No folder")
-                                .on_click(cx.listener(|this, _, window, cx| this.new_blank_workspace(this.focused, window, cx))),
-                        )
-                    })
-                    .child(footer_button("open-project".into(), true).child(open_label).on_click(cx.listener(move |this, _, window, cx| {
-                        if let Some(machine) = open_machine.clone() {
-                            this.choose_remote_folder(machine, window, cx);
-                        } else {
-                            this.close_switcher(window, cx);
-                            this.choose_project(window, cx);
-                        }
+                    .child(
+                        footer_button("new-blank-workspace".into(), false)
+                            .child("No folder")
+                            .on_click(cx.listener(|this, _, window, cx| this.new_blank_workspace(this.focused, window, cx))),
+                    )
+                    .child(footer_button("open-project".into(), true).child("Open folder…").on_click(cx.listener(move |this, _, window, cx| {
+                        this.close_switcher(window, cx);
+                        this.choose_project(window, cx);
                     }))),
             );
 
@@ -207,7 +190,6 @@ impl Shell {
             .shadow_lg()
             .text_size(px(12.5))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(self.render_machine_selector(cx))
             .child(list)
             .child(footer);
 
@@ -251,7 +233,6 @@ impl Shell {
         let expanded = self.folder_actions.as_deref() == Some(path);
         let folder = path.to_path_buf();
         let actions_path = folder.clone();
-        let machine = self.machine.clone();
         let icon = crate::ui::line_icon("icons/files.svg", if current { INK } else { MUTED });
         let group: SharedString = format!("folder-{index}").into();
         let row = menu_row(ElementId::NamedInteger("folder".into(), index as u64), current)
@@ -280,30 +261,16 @@ impl Shell {
                         cx.notify();
                     })),
             )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if let Some(host) = machine.clone() {
-                    this.activate_remote(host, folder.clone(), window, cx);
-                } else {
-                    this.activate_path(folder.clone(), window, cx);
-                }
-            }));
+            .on_click(cx.listener(move |this, _, window, cx| this.activate_path(folder.clone(), window, cx)));
         let mut entry = div().flex().flex_col().child(row);
         if expanded {
             let chat_path = path.to_path_buf();
             let worktree_path = chat_path.clone();
             let remove_path = chat_path.clone();
-            let machine = self.machine.clone();
             entry = entry.child(
                 div().flex().items_center().gap_1().px_2().pb_1().flex_wrap()
                     .child(small_button("folder-new-chat".into(), "New chat", BODY).on_click(cx.listener(
-                        move |this, _, window, cx| {
-                            if let Some(host) = machine.clone() {
-                                let id = this.open_view(chat_path.clone(), Some(host), window, cx);
-                                this.show(id, window, cx);
-                            } else {
-                                this.new_chat(chat_path.clone(), false, window, cx);
-                            }
-                        },
+                        move |this, _, window, cx| this.new_chat(chat_path.clone(), false, window, cx),
                     )))
                     .when(self.branches.contains_key(path), |actions| {
                         actions.child(small_button("folder-new-worktree".into(), "New worktree", BODY)
@@ -326,7 +293,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let path = wt.path.clone();
-        let views: Vec<&Gx> = self.views.iter().filter(|v| v.machine.is_none() && v.path == path).map(|v| v.gx.read(cx)).collect();
+        let views: Vec<&Gx> = self.views.iter().filter(|v| v.path == path).map(|v| v.gx.read(cx)).collect();
         let busy = views.iter().any(|g| g.busy());
         let title = views.iter().find_map(|g| g.conv.title.clone()).unwrap_or_else(|| {
             if wt.branch.starts_with("gx/task-") {

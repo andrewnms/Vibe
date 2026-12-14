@@ -301,13 +301,9 @@ impl Gx {
         row(fade_in(el, format!("ask-in-{t}-{i}")), None)
     }
 
-    /// "Starting Claude Code…", or why it's taking longer.
+    /// "Starting Claude Code…".
     pub(crate) fn starting_label(&self) -> String {
-        if self.conv.acp.as_ref().is_some_and(Acp::installing) {
-            format!("Taking longer on the first start: installing {} on the remote host…", self.conv.agent.label())
-        } else {
-            format!("Starting {}…", self.conv.agent.label())
-        }
+        format!("Starting {}…", self.conv.agent.label())
     }
 
     fn prompt_expand_button(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -403,12 +399,12 @@ impl Gx {
 
     pub(crate) fn render_empty(&self, prompt_width: f32, canvas_height: f32, fit_height: f32, cx: &mut Context<Self>) -> AnyElement {
         let needs_folder = matches!(self.conv.status, Status::NeedsFolder);
-        let blank = self.remote_host.is_none() && blank_workspace::is_managed(&self.workspace);
+        let blank = blank_workspace::is_managed(&self.workspace);
         let folder = if needs_folder {
             "Open folder…".to_string()
         } else if blank {
             "Blank workspace".to_string()
-        } else if self.remote_host.is_none() && !self.place.is_empty() {
+        } else if !self.place.is_empty() {
             // A worktree's folder is named after its branch, which the branch
             // button beside this already shows: name the project instead.
             self.place.split(" › ").next().unwrap_or_default().to_string()

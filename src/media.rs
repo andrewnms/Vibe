@@ -323,7 +323,7 @@ impl Gx {
     /// The file `media` is on this computer, with relative paths from `base`.
     fn media_file(&self, media: &Media, base: &Path) -> Option<PathBuf> {
         match &media.source {
-            Source::Link(target) if self.remote_host.is_none() && !is_web(target) && !target.starts_with("data:") => local_path(target, base),
+            Source::Link(target) if !is_web(target) && !target.starts_with("data:") => local_path(target, base),
             _ => None,
         }
     }
@@ -350,14 +350,6 @@ impl Gx {
                     let data = target.split_once(";base64,").ok_or("This isn't an image gx can show")?.1;
                     decode(STANDARD.decode(data).map_err(|e| e.to_string())?)
                 })
-            }
-            (Source::Link(target), Kind::Image) if self.remote_host.is_some() => {
-                // Over SSH, gx reads files inside the workspace.
-                let path = target.strip_prefix("file://").unwrap_or(target);
-                let rel = Path::new(path).strip_prefix(&self.workspace).map(|p| p.to_string_lossy().into_owned());
-                let rel = rel.unwrap_or_else(|_| path.trim_start_matches("./").to_string());
-                let read = self.file_reader(rel);
-                Box::new(move || decode(read()?))
             }
             (_, kind) => match (self.media_file(media, base), kind) {
                 (Some(path), Kind::Image) => Box::new(move || decode(read_file(&path)?)),
@@ -466,7 +458,6 @@ impl Gx {
             (State::Failed(why), _) if !why.is_empty() && media.kind == Kind::Image => why.clone(),
             (_, Some(host)) if waiting => format!("Click to load from {host}"),
             _ if playable => "Click to play".to_string(),
-            _ if self.remote_host.is_some() => "On the remote host".to_string(),
             _ => "Can't be shown here".to_string(),
         };
         let glyph = match media.kind {

@@ -291,7 +291,6 @@ impl Gx {
             .when(in_toolbar, |d| d.flex_shrink())
             .when(!in_toolbar, |d| d.flex_none())
             .px_3()
-            .child(self.tool_grip(Tool::Reels))
             .children(selector)
             .child(sites)
             .child(icon("reels-reload", "icons/reload.svg").on_click(cx.listener(|this, _, _, cx| {

@@ -391,17 +391,17 @@ impl Gx {
         self.next_chat += 1;
         let host = cx.entity().downgrade();
         let saved_pane = saved.as_ref().and_then(|saved| saved.pane_kind.clone().map(|kind| (kind, saved.pane_tools.clone())));
-        let (mut path, mut place, machine) = (self.workspace.clone(), self.place.clone(), self.remote_host.clone());
+        let (mut path, mut place) = (self.workspace.clone(), self.place.clone());
         // A chat that moved to its own checkout comes back there.
         if let Some(folder) = saved.as_ref().and_then(|c| c.folder.clone()) {
-            if folder != path && machine.is_none() && folder.is_dir() {
-                place = shell::workspace_label(&folder, None);
+            if folder != path && folder.is_dir() {
+                place = shell::place_label(&folder);
                 path = folder;
             }
         }
         let chat = cx.new(|cx| {
             let defer_agent = saved.is_some();
-            let mut g = Gx::new_restored_pane(path, machine, saved, kind, defer_agent, window, cx);
+            let mut g = Gx::new_restored_pane(path, saved, kind, defer_agent, window, cx);
             g.chat_only = true;
             g.shown = false;
             g.host = Some(host);
@@ -440,7 +440,6 @@ impl Gx {
                 shell::ShellEvent::CycleWorkspace { back } => cx.emit(shell::ShellEvent::CycleWorkspace { back: *back }),
                 shell::ShellEvent::OpenCards => cx.emit(shell::ShellEvent::OpenCards),
                 shell::ShellEvent::NewBlankWorkspace => cx.emit(shell::ShellEvent::NewBlankWorkspace),
-                shell::ShellEvent::OpenRemoteFolder(host, path) => cx.emit(shell::ShellEvent::OpenRemoteFolder(host.clone(), path.clone())),
                 _ => {}
             }
             cx.notify();

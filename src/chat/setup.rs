@@ -6,17 +6,15 @@ impl Gx {
     /// A view of `workspace`; with `saved`, it reopens that agent and conversation.
     pub(crate) fn new_restored(
         workspace: PathBuf,
-        remote_host: Option<remote::Host>,
         saved: Option<session::SavedChat>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::new_restored_pane(workspace, remote_host, saved, PaneKind::Agent, false, window, cx)
+        Self::new_restored_pane(workspace, saved, PaneKind::Agent, false, window, cx)
     }
 
     pub(crate) fn new_restored_pane(
         workspace: PathBuf,
-        remote_host: Option<remote::Host>,
         saved: Option<session::SavedChat>,
         pane_kind: PaneKind,
         defer_agent: bool,
@@ -39,10 +37,9 @@ impl Gx {
                 }
             }
         });
-        let terminal_mcp = (remote_host.is_none() && pane_kind == PaneKind::Agent).then(|| terminal::mcp::Server::start().ok()).flatten();
+        let terminal_mcp = (pane_kind == PaneKind::Agent).then(|| terminal::mcp::Server::start().ok()).flatten();
         let mut gx = Self {
-            place: shell::workspace_label(&workspace, remote_host.as_ref()),
-            remote_host,
+            place: shell::place_label(&workspace),
             shown: true,
             pane: Bounds::default(),
             pane_focused: true,
@@ -70,8 +67,6 @@ impl Gx {
             wanted: None,
             restoring: false,
             opening_chat: false,
-            reconnect: None,
-            reconnect_tries: 0,
             active: 0,
             model_menu: false,
             flash: None,
@@ -148,7 +143,6 @@ impl Gx {
             chat_pane_rects: Vec::new(),
             link_menu: None,
             term: terminal::Terminal::default(),
-            remote: panels::RemotePicker::default(),
             terminal_mcp,
             sidebar: false,
             history_menu: false,

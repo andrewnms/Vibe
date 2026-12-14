@@ -77,7 +77,7 @@ impl Gx {
         let fresh = !self.completion.as_ref().is_some_and(|c| c.trigger == trigger && c.range.start == range.start);
         let choices = match trigger {
             Trigger::Slash => {
-                if fresh && self.remote_host.is_none() {
+                if fresh {
                     self.skills = compose::list_skills(&self.workspace);
                 }
                 // The agent's own commands win over a skill of the same name.
@@ -86,7 +86,6 @@ impl Gx {
                 all.extend(compose::app_actions());
                 compose::slash_choices(&all, query)
             }
-            Trigger::File if self.remote_host.is_some() => Vec::new(),
             Trigger::File => {
                 if self.files.is_none() && matches!(self.conv.status, Status::Ready | Status::Starting) {
                     self.files = Some(compose::list_files(&self.workspace));
@@ -416,9 +415,6 @@ impl Gx {
         for p in paths {
             match Attachment::from_path(p) {
                 // Dropped or pasted files join the text as chips; images as `[name]`.
-                Some(Attachment::File { .. }) if self.remote_host.is_some() => {
-                    self.show_flash("Use a path on the remote host in your prompt.");
-                }
                 Some(Attachment::File { path }) => {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     let rel = compose::relative(&self.workspace, &path);

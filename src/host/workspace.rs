@@ -4,8 +4,9 @@ use std::{
     io::{self, BufReader, Read, Write},
     os::unix::net::UnixStream,
     path::PathBuf,
-    time::Duration,
 };
+#[cfg(not(test))]
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 #[cfg(not(test))]
@@ -44,12 +45,6 @@ pub(crate) enum Request {
         args: Vec<String>,
         #[serde(default)]
         env: Vec<(String, PathBuf)>,
-    },
-    Ssh {
-        cwd: PathBuf,
-        profile: String,
-        command: String,
-        timeout_ms: u64,
     },
 }
 
@@ -157,38 +152,12 @@ fn operate(mut reader: BufReader<UnixStream>, request: Request) -> Result<Vec<u8
         }
         Request::Change { root, change } => {
             let _edit = EDITS.lock().unwrap();
-            crate::workbench::fs::Directory {
-                path: root,
-                host: None,
-            }
-            .change_local(&change)?;
+            crate::workbench::fs::Directory { path: root }.change_local(&change)?;
             Ok(Vec::new())
         }
         Request::Git { root, args, env } => {
             let args = args.iter().map(String::as_str).collect::<Vec<_>>();
             crate::workbench::git::git_local_with_env(&root, &args, &env).map(String::into_bytes)
-        }
-        Request::Ssh {
-            cwd,
-            profile,
-            command,
-            timeout_ms,
-        } => {
-            let host = crate::remote::Host::parse(&profile)?;
-            let mut input = Vec::new();
-            reader
-                .take((LIMIT + 1) as u64)
-                .read_to_end(&mut input)
-                .map_err(error)?;
-            if input.len() > LIMIT {
-                return Err("SSH input is too large.".into());
-            }
-            host.output_within(
-                &crate::remote::in_folder(&cwd, &command),
-                (!input.is_empty()).then_some(input),
-                Duration::from_millis(timeout_ms.min(120_000)),
-                None,
-            )
         }
     }
 }

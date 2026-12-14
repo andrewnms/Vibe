@@ -86,13 +86,8 @@ impl Shell {
     /// ⌘T and the last card: another workspace in the current folder.
     pub(super) fn new_workspace_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.cycler = None;
-        let here = self.view(self.focused).map(|v| (v.path.clone(), v.machine.clone()));
-        match here {
-            Some((path, None)) if path.is_dir() && path != Path::new("/") => self.new_workspace(path, window, cx),
-            Some((path, Some(host))) => {
-                let id = self.open_view(path, Some(host), window, cx);
-                self.show(id, window, cx);
-            }
+        match self.view(self.focused).map(|v| v.path.clone()) {
+            Some(path) if path.is_dir() && path != Path::new("/") => self.new_workspace(path, window, cx),
             _ => self.toggle_switcher(window, cx),
         }
     }

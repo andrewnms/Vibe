@@ -5,27 +5,10 @@ use super::*;
 impl Gx {
     // ---------- fx connection ----------
 
-    /// Starts the agent again after its SSH connection dropped, reopening
-    /// the conversation it was in.
-    pub(crate) fn tick_reconnect(&mut self) -> bool {
-        if self.reconnect.as_ref().is_none_or(|(at, _)| Instant::now() < *at) {
-            return false;
-        }
-        self.connect();
-        true
-    }
-
     pub(crate) fn connect(&mut self) {
         // Utility panes have their own terminal state, but do not own an
         // agent session.
         if self.pane_kind != PaneKind::Agent { return; }
-        // Try again during a pending reconnect still reopens the conversation;
-        // switching agents (which clears the session) doesn't.
-        if let Some((_, id)) = self.reconnect.take() {
-            if self.conv.session_id.as_deref() == Some(id.as_str()) {
-                self.restore_session = Some(id);
-            }
-        }
         self.reset_tool_session();
         self.agent_connection = None;
         self.conv.acp = None;
@@ -33,7 +16,7 @@ impl Gx {
         self.sessions_loading = false;
         self.conv.context = None;
         self.flash = None;
-        if self.remote_host.is_none() && (!self.workspace.is_dir() || self.workspace == PathBuf::from("/")) {
+        if !self.workspace.is_dir() || self.workspace == PathBuf::from("/") {
             self.conv.status = Status::NeedsFolder;
             return;
         }
@@ -54,13 +37,10 @@ impl Gx {
         self.files = None;
         self.completion = None;
         let agent = self.conv.agent.clone();
-        let host = self.remote_host.clone();
         let workspace = self.workspace.clone();
         let (send, receive) = std::sync::mpsc::channel();
         let started = std::thread::Builder::new().name("vibe-agent-connect".into()).spawn(move || {
-            let result = if let Some(host) = host {
-                Acp::connect_remote(&host, &agent, &workspace).map_err(|e| format!("Couldn't start {}: {e}", agent.label()))
-            } else if let Some((bin, args)) = agent.find() {
+            let result = if let Some((bin, args)) = agent.find() {
                 Acp::connect(agent.id(), &bin, &args, &agent.env(), &workspace)
                     .map_err(|e| format!("Couldn't start {}: {e}", agent.label()))
             } else {
@@ -141,11 +121,11 @@ impl Gx {
             // An empty pane can still be starting its agent. Queue the history
             // selection until initialization reports whether loading is supported.
             if matches!(self.conv.status, Status::Starting) && !self.conv.can_load_sessions && !self.busy() {
-                let workspace_changed = !cwd.is_empty() && self.remote_host.is_none() && self.workspace != std::path::Path::new(&cwd);
+                let workspace_changed = !cwd.is_empty() && self.workspace != std::path::Path::new(&cwd);
                 if workspace_changed && !self.save_before_workspace_change() { return; }
                 if workspace_changed {
                     self.workspace = PathBuf::from(&cwd);
-                    self.place = shell::workspace_label(&self.workspace, self.remote_host.as_ref());
+                    self.place = shell::place_label(&self.workspace);
                     self.reset_workbench();
                 }
                 self.restore_session = Some(id);
@@ -166,7 +146,7 @@ impl Gx {
             self.show_flash("The agent for that conversation isn't installed anymore");
             return;
         };
-        let workspace_changed = !cwd.is_empty() && self.remote_host.is_none() && self.workspace != std::path::Path::new(&cwd);
+        let workspace_changed = !cwd.is_empty() && self.workspace != std::path::Path::new(&cwd);
         if workspace_changed && !self.save_before_workspace_change() {
             return;
         }
@@ -174,14 +154,13 @@ impl Gx {
         self.reset_for_agent(agent);
         if workspace_changed {
             self.workspace = PathBuf::from(&cwd);
-            self.place = shell::workspace_label(&self.workspace, self.remote_host.as_ref());
+            self.place = shell::place_label(&self.workspace);
             self.reset_workbench();
             save_workspace(&self.workspace);
         } else {
             self.show_conversation_with_tabs();
         }
         self.conv.title = title;
-        self.reconnect = None;
         self.restore_session = Some(id);
         self.opening_chat = true;
         self.dismiss_sidebar();
@@ -228,7 +207,7 @@ impl Gx {
     pub(crate) fn start_auth(&mut self, method: AuthMethod) {
         match &method.terminal_args {
             Some(args) => {
-                let command = if self.remote_host.is_some() { Some(self.conv.agent.remote_command(args)) } else { self.conv.agent.shell_command(args) };
+                let command = self.conv.agent.shell_command(args);
                 let Some(command) = command else {
                     self.show_flash(format!("{} isn't installed", self.conv.agent.label()));
                     return;
@@ -274,11 +253,6 @@ impl Gx {
     }
 
     pub(crate) fn choose_folder(&mut self, cx: &mut Context<Self>) {
-        if let Some(host) = self.remote_host.clone() {
-            self.open_remote_folder_input(host);
-            cx.notify();
-            return;
-        }
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
             files: false,
             directories: true,
@@ -314,7 +288,7 @@ impl Gx {
     /// Switch this view to another folder, starting over there.
     pub(crate) fn open_workspace(&mut self, path: PathBuf) {
         self.workspace = path.canonicalize().unwrap_or(path);
-        self.place = shell::workspace_label(&self.workspace, self.remote_host.as_ref());
+        self.place = shell::place_label(&self.workspace);
         self.reset_workbench();
         save_workspace(&self.workspace);
         self.conv.turns.clear();
@@ -342,9 +316,6 @@ impl Gx {
     /// The MCP servers that are on, in the agent's format. Remote ones are
     /// left out when the agent can't speak their transport.
     pub(crate) fn session_mcp_servers(&mut self) -> Vec<Value> {
-        if self.remote_host.is_some() {
-            return Vec::new();
-        }
         self.reload_mcp();
         let builtin = self
             .terminal_mcp
@@ -379,9 +350,6 @@ impl Gx {
     }
 
     pub(crate) fn reload_mcp(&mut self) {
-        if self.remote_host.is_some() {
-            return;
-        }
         let (servers, errors) = mcp::load(&self.workspace);
         self.mcp_servers = servers;
         self.mcp_errors = errors;
@@ -443,7 +411,7 @@ impl Gx {
             self.show_flash(format!("{} can't reopen past conversations", self.conv.agent.label()));
             return;
         }
-        let workspace_changed = !cwd.is_empty() && self.remote_host.is_none() && self.workspace != std::path::Path::new(&cwd);
+        let workspace_changed = !cwd.is_empty() && self.workspace != std::path::Path::new(&cwd);
         if workspace_changed && !self.save_before_workspace_change() {
             return;
         }
@@ -462,7 +430,7 @@ impl Gx {
         self.wanted = session::Choice::load(&id, self.conv.agent.id());
         if workspace_changed {
             self.workspace = PathBuf::from(&cwd);
-            self.place = shell::workspace_label(&self.workspace, self.remote_host.as_ref());
+            self.place = shell::place_label(&self.workspace);
             self.reset_workbench();
             save_workspace(&self.workspace);
         } else {

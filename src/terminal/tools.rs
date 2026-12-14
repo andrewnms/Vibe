@@ -20,7 +20,6 @@ impl Gx {
                     .tabs
                     .iter()
                     .enumerate()
-                    .filter(|(_, s)| s.remote.is_none())
                     .map(|(i, s)| {
                         let front = if i == self.term.active && self.term.open { ", in front" } else { "" };
                         let who = if s.command.is_some() { "agent command" } else { "shell" };
@@ -78,13 +77,6 @@ impl Gx {
         self.term.by_id(id).map(|s| (s.exited, s.exit_code, s.text(lines)))
     }
 
-    /// Ctrl-C to a tab's program.
-    pub(crate) fn interrupt_tab(&self, id: u64) {
-        if let Some(s) = self.term.by_id(id).filter(|s| !s.exited) {
-            s.write(&b"\x03"[..]);
-        }
-    }
-
     /// A new tab running `command`, shown in front without taking the keyboard.
     pub(crate) fn spawn_command_tab(&mut self, command: &str) -> Result<u64, String> {
         let finished: Vec<u64> = self.term.tabs.iter().filter(|s| s.command.is_some() && s.exited).map(|s| s.id).collect();
@@ -96,10 +88,7 @@ impl Gx {
         self.term.next_id += 1;
         let id = self.term.next_id;
         let (cols, rows) = self.term.tabs.get(self.term.active).map(|s| s.size).unwrap_or((100, 14));
-        let s = match &self.remote_host {
-            Some(host) => Session::spawn_remote(id, (cols, rows), host.shell_only(), Some(&self.workspace), Some(command), None),
-            None => Session::spawn(id, &self.workspace, cols, rows, Some(command), None),
-        }?;
+        let s = Session::spawn(id, &self.workspace, cols, rows, Some(command), None)?;
         self.term.add(s, None);
         self.term.open = true;
         Ok(id)

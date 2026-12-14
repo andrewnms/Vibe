@@ -89,11 +89,8 @@ impl Gx {
         if !prompt.is_empty() {
             blocks.push(json!({"type": "text", "text": prompt}));
         }
-        let mentioned = if self.remote_host.is_none() { compose::mentioned_files(&text, &self.workspace) } else { Vec::new() };
+        let mentioned = compose::mentioned_files(&text, &self.workspace);
         for a in attachments.iter().cloned().chain(mentioned.into_iter().map(|path| Attachment::File { path })) {
-            if self.remote_host.is_some() && matches!(a, Attachment::File { .. }) {
-                continue;
-            }
             blocks.push(a.content_block(&self.workspace));
         }
         let mut turn = Turn::new(text, true);

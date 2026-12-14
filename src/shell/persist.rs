@@ -7,21 +7,13 @@ impl Shell {
     pub(super) fn restore(&mut self, saved: Saved, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let mut ids: Vec<Option<u64>> = Vec::new();
         for v in &saved.views {
-            let machine = match v.machine.as_deref().map(crate::remote::Host::parse) {
-                None => None,
-                Some(Ok(host)) => Some(host),
-                Some(Err(_)) => {
-                    ids.push(None);
-                    continue;
-                }
-            };
-            // A local folder that's gone (a removed task, say) stays closed.
-            if machine.is_none() && (!v.path.is_dir() || v.path == Path::new("/")) {
+            // A folder that's gone (a removed task, say) stays closed.
+            if !v.path.is_dir() || v.path == Path::new("/") {
                 ids.push(None);
                 continue;
             }
-            let path = if machine.is_none() { v.path.canonicalize().unwrap_or(v.path.clone()) } else { v.path.clone() };
-            ids.push(Some(self.open_saved_view(path, machine, Some(v), window, cx)));
+            let path = v.path.canonicalize().unwrap_or(v.path.clone());
+            ids.push(Some(self.open_saved_view(path, Some(v), window, cx)));
         }
         let Some(first) = ids.iter().flatten().next().copied() else { return false };
         let id_of = |i: usize| ids.get(i).copied().flatten();

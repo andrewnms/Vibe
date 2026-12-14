@@ -77,18 +77,6 @@ impl Terminal {
         self.focus_session(id);
     }
 
-    /// A new shell in place of tab `i` (a closed SSH session reconnecting).
-    pub(super) fn replace_at(&mut self, i: usize, s: Session) {
-        let (old, new) = (self.tabs[i].id, s.id);
-        self.tabs[i] = s;
-        for g in &mut self.groups {
-            g.tree.replace(old, new);
-            if g.focus == old {
-                g.focus = new;
-            }
-        }
-    }
-
     /// Take tab `i` away; its pane's room goes to its neighbour, which gets the keyboard.
     pub(super) fn remove_at(&mut self, i: usize) {
         if i >= self.tabs.len() {
@@ -175,9 +163,6 @@ impl Terminal {
             Some(id) => self.by_id(id).ok_or_else(|| format!("No terminal tab {id}. Call terminal_list to see them.")),
             None => self.tabs.get(self.active).ok_or_else(|| "No terminal is open.".to_string()),
         }?;
-        if session.remote.is_some() {
-            return Err("Select a local terminal tab to use this tool.".into());
-        }
         Ok(session)
     }
 }

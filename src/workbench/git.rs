@@ -4,11 +4,6 @@
 use super::*;
 
 pub(super) fn git(dir: &Directory, args: &[&str]) -> Result<String, String> {
-    if dir.host.is_some() {
-        let args = args.iter().map(|arg| crate::platform::quote_posix(arg)).collect::<Vec<_>>().join(" ");
-        let raw = dir.remote(&format!("GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 git {args}"), None)?;
-        return Ok(String::from_utf8_lossy(&raw).into_owned());
-    }
     #[cfg(all(unix, not(test)))]
     return crate::host::workspace::git(&dir.path, args, &[]);
     #[cfg(any(not(unix), test))]
@@ -75,31 +70,6 @@ pub(super) const STATUS_COMMANDS: &[&[&str]] = &[
     &["diff", "--numstat", "-z"],
 ];
 
-pub(super) fn status_script(marker: &str) -> String {
-    let mut script = String::from("GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 LC_ALL=C; export GIT_OPTIONAL_LOCKS GIT_TERMINAL_PROMPT LC_ALL; ");
-    for (index, args) in STATUS_COMMANDS.iter().enumerate() {
-        let args = args.iter().map(|arg| crate::platform::quote_posix(arg)).collect::<Vec<_>>().join(" ");
-        let stderr = if index == 0 || index == 7 { "2>&1" } else { "2>/dev/null" };
-        script.push_str(&format!(r#"git {args} {stderr}; printf '\000{marker}:%s\000' "$?"; "#));
-    }
-    script
-}
-
-pub(super) fn parse_status_frames(raw: &[u8], marker: &str) -> Result<Vec<Result<String, String>>, String> {
-    let result = String::from_utf8_lossy(raw);
-    let separator = format!("\0{marker}:");
-    let mut segments = result.split(&separator);
-    let mut text = segments.next().unwrap_or_default();
-    let mut values = Vec::with_capacity(STATUS_COMMANDS.len());
-    for _ in STATUS_COMMANDS {
-        let (code, next) = segments.next().and_then(|segment| segment.split_once('\0'))
-            .ok_or("The remote host returned an incomplete Git status.")?;
-        values.push(if code == "0" { Ok(text.to_owned()) } else { Err(if text.trim().is_empty() { format!("Git status command failed (exit {code})") } else { text.trim().to_string() }) });
-        text = next;
-    }
-    Ok(values)
-}
-
 pub(super) fn repo_probe(result: Result<String, String>) -> Result<bool, String> {
     match result {
         Ok(value) if value.trim() == "true" => Ok(true),
@@ -118,20 +88,9 @@ fn local_repo_probe(dir: &Directory) -> Result<String, String> {
 }
 
 pub(super) fn read_status(dir: &Directory) -> Result<Status, String> {
-    // Batch the snapshot over one SSH channel. Git status and numstat use
-    // NULs for file paths, so each snapshot uses a fresh frame delimiter.
-    let snapshot = if dir.host.is_some() {
-        let marker = format!("gx-{:016x}", rand::random::<u64>());
-        // Polled every few seconds: give up well before the next few pile up.
-        let raw = dir.remote_within(&status_script(&marker), None, Duration::from_secs(45))?;
-        Some(parse_status_frames(&raw, &marker)?)
-    } else {
-        None
-    };
-    let value = |index: usize| match &snapshot {
-        Some(values) => values[index].clone(),
-        None if index == 0 => local_repo_probe(dir),
-        None => git(dir, STATUS_COMMANDS[index]),
+    let value = |index: usize| match index {
+        0 => local_repo_probe(dir),
+        _ => git(dir, STATUS_COMMANDS[index]),
     };
     if !repo_probe(value(0))? {
         return Ok(Status::default());
@@ -191,17 +150,11 @@ pub(super) fn read_status(dir: &Directory) -> Result<Status, String> {
 pub(super) fn read_diff(dir: &Directory, change: &Change) -> Vec<DiffLine> {
     let text = if change.status == '?' {
         // `--no-index` exits 1 when files differ, so read stdout either way.
-        if dir.host.is_some() {
-            let Ok(path) = Directory::safe_file(&change.path) else { return Vec::new() };
-            dir.remote(&format!(r#"git diff --no-index --no-color -- /dev/null {path} || [ "$?" = 1 ]"#), None)
-                .map(|out| String::from_utf8_lossy(&out).into_owned()).unwrap_or_default()
-        } else {
-            crate::platform::desktop_command_output(crate::platform::background_command("git")
-                .args(["diff", "--no-index", "--no-color", "--", "/dev/null", &change.path])
-                .current_dir(&dir.path), None)
-                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-                .unwrap_or_default()
-        }
+        crate::platform::desktop_command_output(crate::platform::background_command("git")
+            .args(["diff", "--no-index", "--no-color", "--", "/dev/null", &change.path])
+            .current_dir(&dir.path), None)
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default()
     } else if change.staged {
         git(dir, &["diff", "--cached", "--no-color", "--", &change.path]).unwrap_or_default()
     } else {
@@ -212,9 +165,6 @@ pub(super) fn read_diff(dir: &Directory, change: &Change) -> Vec<DiffLine> {
 
 /// A file's bytes as git has them: `spec` is `HEAD:path`, or `:path` for the index.
 fn git_blob(dir: &Directory, spec: &str) -> Option<Vec<u8>> {
-    if dir.host.is_some() {
-        return dir.remote(&format!("GIT_OPTIONAL_LOCKS=0 git show {}", crate::platform::quote_posix(spec)), None).ok();
-    }
     let out = crate::platform::background_command("git")
         .args(["show", spec])
         .current_dir(&dir.path)
@@ -305,9 +255,6 @@ pub(super) fn unstage(dir: &Directory, paths: &[String]) -> Result<String, Strin
 /// restored from what's staged (or the last commit).
 pub(super) fn discard(dir: &Directory, changes: &[Change]) -> Result<String, String> {
     let (new, tracked): (Vec<&Change>, Vec<&Change>) = changes.iter().partition(|c| c.status == '?');
-    if dir.host.is_some() && !new.is_empty() {
-        return Err("Move untracked files to a safe location using the remote terminal.".into());
-    }
     for c in new {
         trash(&dir.path.join(&c.path))?;
     }
@@ -396,11 +343,6 @@ pub(super) fn gh_bin() -> Option<PathBuf> {
 /// nothing is yet, then create the GitHub repository and push to it.
 pub(super) fn publish_to_github(dir: &Directory, name: &str, public: bool) -> Result<String, String> {
     let run_gh = |args: &[&str]| -> Result<String, String> {
-        if dir.host.is_some() {
-            let args = args.iter().map(|arg| crate::platform::quote_posix(arg)).collect::<Vec<_>>().join(" ");
-            return dir.remote(&format!("GH_PROMPT_DISABLED=1 gh {args}"), None)
-                .map(|out| String::from_utf8_lossy(&out).into_owned());
-        }
         let gh = gh_bin().ok_or("Publishing needs the GitHub CLI. Install it from cli.github.com, then run: gh auth login")?;
         let out = crate::platform::desktop_command_output(crate::platform::background_command(&gh)
             .args(args)

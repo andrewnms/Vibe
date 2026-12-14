@@ -125,7 +125,7 @@ impl Gx {
                 })),
             );
         }
-        if b.file.save_conflict && b.dirty() && b.file.remote_save.is_none() {
+        if b.file.save_conflict && b.dirty() {
             let rel = v.path.clone();
             header = header.child(text_button("reload-edits", "Copy edits & reload").on_click(cx.listener(move |this, _, _, cx| {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(this.bench.file.code.text.clone()));
@@ -229,7 +229,6 @@ impl Gx {
                         this.close_tool(t);
                         cx.notify();
                     })))
-                .on_drag(t.dragged(), |d, _, _, cx| cx.new(|_| d.clone()))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     window.focus(&this.focus);
                     this.activate_tool_tab(t);
@@ -489,9 +488,7 @@ impl Gx {
         let open_button = || {
             let path = path.to_string();
             text_button("media-open-external", "Open in system viewer").on_click(cx.listener(move |this, _, _, cx| {
-                if this.remote_host.is_some() {
-                    this.set_notice("Open this media file on its remote host.");
-                } else if let Ok(url) = url::Url::from_file_path(this.workspace.join(&path)) {
+                if let Ok(url) = url::Url::from_file_path(this.workspace.join(&path)) {
                     cx.open_url(url.as_str());
                 }
             }))
@@ -507,7 +504,7 @@ impl Gx {
                         .object_fit(gpui::ObjectFit::Contain))
                     .child(div().text_size(px(11.5)).text_color(rgb(FAINT))
                         .child(format!("{format} · {}", byte_size(*bytes))))
-                    .when(self.remote_host.is_none(), |d| d.child(open_button()))
+                    .child(open_button())
             }
             MediaPreview::External { kind } => {
                 let (label, glyph) = match kind {
@@ -520,19 +517,10 @@ impl Gx {
                         .text_size(px(22.)).text_color(rgb(MUTED)).child(glyph))
                     .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(rgb(INK)).child(file_name(path).to_string()))
                     .child(div().text_size(px(11.5)).text_color(rgb(FAINT)).child(label))
-                    .when(self.remote_host.is_none(), |d| d.child(open_button()))
-                    .when(self.remote_host.is_some(), |d| d.child(
-                        div().text_size(px(11.5)).text_color(rgb(FAINT)).child("Open this file on its remote host to play it."),
-                    ))
+                    .child(open_button())
             }
         };
         div().id("media-preview-scroll").flex_1().min_h_0().w_full().overflow_y_scroll().child(content).into_any_element()
-    }
-
-    /// Reads a file of this workspace, wherever it is, off the main thread.
-    pub(crate) fn file_reader(&self, rel: String) -> impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static {
-        let dir = Directory::from_view(self);
-        move || dir.read_file_preview(&rel)
     }
 
     pub(super) fn render_markdown_preview(&self, path: &str, width: f32, cx: &mut Context<Self>) -> AnyElement {

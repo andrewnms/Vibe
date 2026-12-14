@@ -3,17 +3,6 @@
 use super::*;
 
 impl Gx {
-    /// ⌃`: open the drawer, focus it, or close it when it already has focus.
-    pub fn toggle_terminal(&mut self) {
-        if !self.tool_visible(crate::docks::Tool::Terminal) {
-            self.open_terminal();
-        } else if self.term.focused {
-            self.close_tool(crate::docks::Tool::Terminal);
-        } else {
-            self.term.focused = true;
-        }
-    }
-
     pub fn open_terminal(&mut self) {
         self.make_room(crate::docks::Tool::Terminal);
         self.term.open = true;
@@ -43,11 +32,7 @@ impl Gx {
     pub(super) fn open_terminal_tab(&mut self, keep: u64, split: Option<crate::shell::Axis>) {
         self.term.next_id += 1;
         let (cols, rows) = self.term.tabs.get(self.term.active).map(|s| s.size).unwrap_or((100, 14));
-        let session = match &self.remote_host {
-            Some(host) => Session::spawn_remote(self.term.next_id, (cols, rows), host.shell_only(), Some(&self.workspace), None, Some(keep)),
-            None => Session::spawn(self.term.next_id, &self.workspace, cols, rows, None, Some(keep)),
-        };
-        match session {
+        match Session::spawn(self.term.next_id, &self.workspace, cols, rows, None, Some(keep)) {
             Ok(s) => {
                 self.term.add(s, split);
                 self.term.error = None;
@@ -99,35 +84,6 @@ impl Gx {
         if let Some(id) = opened.get(front).or(opened.first()) {
             self.term.focus_session(*id);
         }
-    }
-
-    pub(crate) fn connect_remote(&mut self, host: crate::remote::Host) -> Result<(), String> {
-        let tabs = &self.term.tabs;
-        let previous = tabs.iter().position(|session| session.remote.as_ref() == Some(&host) && session.exited);
-        let running = tabs.iter().position(|session| session.remote.as_ref() == Some(&host) && !session.exited);
-        if let Some(index) = running.filter(|_| host.local_ports().next().is_some()) {
-            self.term.active = index;
-        } else {
-            self.term.next_id += 1;
-            let size = tabs.get(self.term.active).map(|s| s.size).unwrap_or((100, 14));
-            let folder = self.remote_host.as_ref().filter(|current| current.target() == host.target()).map(|_| self.workspace.as_path());
-            let session = Session::spawn_remote(self.term.next_id, size, host, folder, None, Some(rand::random()))?;
-            if let Some(index) = previous {
-                self.term.replace_at(index, session);
-                self.term.active = index;
-            } else {
-                self.term.add(session, None);
-            }
-        }
-        self.make_room(crate::docks::Tool::Terminal);
-        self.term.error = None;
-        self.term.open = true;
-        self.term.focused = true;
-        Ok(())
-    }
-
-    pub(crate) fn active_remote_shell(&self) -> Option<crate::remote::Host> {
-        self.term.tabs.get(self.term.active)?.remote.as_ref().map(crate::remote::Host::shell_only)
     }
 
     /// End every shell, as when the pane holding them closes.
@@ -182,7 +138,7 @@ impl Gx {
         let before = self.term.tabs.len();
         let mut i = 0;
         while i < self.term.tabs.len() {
-            if self.term.tabs[i].exited && self.term.tabs[i].command.is_none() && self.term.tabs[i].remote.is_none() {
+            if self.term.tabs[i].exited && self.term.tabs[i].command.is_none() {
                 self.close_terminal_tab(i);
             } else {
                 i += 1;

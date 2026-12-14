@@ -162,9 +162,8 @@ impl Gx {
 
     fn history_model(&self, cx: &App) -> Rc<Model> {
         let history = cx.global::<History>();
-        let remote = self.remote_host.is_some();
         let mut hasher = DefaultHasher::new();
-        (history.revision, remote, &self.workspace, &self.hidden, &self.conv.session_id).hash(&mut hasher);
+        (history.revision, &self.workspace, &self.hidden, &self.conv.session_id).hash(&mut hasher);
         for s in &self.sessions {
             (&s.id, &s.title, &s.cwd, &s.updated).hash(&mut hasher);
         }
@@ -175,14 +174,11 @@ impl Gx {
 
         let names: HashMap<String, String> = Agent::all().into_iter().map(|a| (a.id().to_string(), a.label().to_string())).collect();
         let view = &history.view;
-        let only_folder = if remote { None } else { view.folder.as_ref() };
+        let only_folder = view.folder.as_ref();
         let mut agents: Vec<(String, String)> = Vec::new();
         let mut projects: Vec<String> = Vec::new();
         let mut rows = Vec::new();
         for row in self.history_rows(cx) {
-            if remote && !row.cwd.is_empty() && Path::new(&row.cwd) != self.workspace {
-                continue;
-            }
             let project = project_of(&row.cwd);
             if !agents.iter().any(|(id, _)| *id == row.agent) {
                 agents.push((row.agent.clone(), self.agent_name(&row.agent, &names)));
@@ -368,22 +364,19 @@ impl Gx {
                 },
             )));
         }
-        // A remote machine's history is only ever its open folder's.
-        if self.remote_host.is_none() {
-            list = list.child(heading("Folder"));
-            let here = project_of(&self.workspace.to_string_lossy());
-            let choices = [(None, "All folders".to_string()), (Some(here.clone()), format!("This folder ({})", project_name(&here)))]
-                .into_iter()
-                .chain(projects.iter().filter(|path| **path != here).map(|path| (Some(path.clone()), project_name(path).to_string())));
-            for (path, name) in choices {
-                let on = folder == path;
-                list = list.child(row(format!("filter-folder-{}", path.as_deref().unwrap_or_default()), name, on).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        this.history_menu = false;
-                        change_view(cx, |view| view.folder = path.clone());
-                    },
-                )));
-            }
+        list = list.child(heading("Folder"));
+        let here = project_of(&self.workspace.to_string_lossy());
+        let choices = [(None, "All folders".to_string()), (Some(here.clone()), format!("This folder ({})", project_name(&here)))]
+            .into_iter()
+            .chain(projects.iter().filter(|path| **path != here).map(|path| (Some(path.clone()), project_name(path).to_string())));
+        for (path, name) in choices {
+            let on = folder == path;
+            list = list.child(row(format!("filter-folder-{}", path.as_deref().unwrap_or_default()), name, on).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.history_menu = false;
+                    change_view(cx, |view| view.folder = path.clone());
+                },
+            )));
         }
         // Behind the menu, so a click anywhere else in the history closes it.
         div()
@@ -411,7 +404,7 @@ impl Gx {
     }
 
     pub(crate) fn render_sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
-        if self.remote_host.is_none() && cx.global::<History>().due() {
+        if cx.global::<History>().due() {
             let (agent, cwd) = (self.conv.agent.id().to_string(), self.workspace.clone());
             cx.defer(move |cx| history::ask_other_agents(agent, cwd, cx));
         }
@@ -421,7 +414,7 @@ impl Gx {
         }
         let view = &cx.global::<History>().view;
         let only_agent = view.agent.clone();
-        let only_folder = if self.remote_host.is_some() { None } else { view.folder.clone() };
+        let only_folder = view.folder.clone();
         let filtered = only_agent.is_some() || only_folder.is_some();
 
         // What's being filtered to, each cleared by clicking it.

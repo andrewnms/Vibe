@@ -9,17 +9,6 @@ pub(crate) const BUILTIN_TERMINAL: &str = "builtin:gx-terminal";
 
 pub(crate) const FADE: usize = 28;
 
-/// How long to wait before each try at restarting a remote agent whose
-/// SSH connection dropped; after the last, it waits for Try again.
-pub(crate) const RECONNECT_AFTER: [Duration; 6] = [
-    Duration::from_secs(2),
-    Duration::from_secs(5),
-    Duration::from_secs(10),
-    Duration::from_secs(20),
-    Duration::from_secs(30),
-    Duration::from_secs(30),
-];
-
 /// Code blocks and diffs longer than this many lines start folded, showing
 /// the first `FOLD_PREVIEW`.
 pub(crate) const FOLD_AT: usize = 14;

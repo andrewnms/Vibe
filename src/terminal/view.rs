@@ -685,9 +685,6 @@ impl Gx {
                         };
                         div().size(px(6.)).rounded_full().bg(rgb(color))
                     }))
-                    .when(s.remote.is_some() && s.exited, |d| d.child(
-                        div().text_size(px(10.)).text_color(rgb(FAINT)).child("Closed"),
-                    ))
                     .child(div().max_w(px(160.)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(identity(s).name))
                     .children(identity(s).dir.map(|dir| div().max_w(px(180.)).overflow_hidden().whitespace_nowrap()
                         .text_ellipsis().text_color(rgb(FAINT)).child(dir)))
@@ -763,7 +760,6 @@ impl Gx {
             .when(in_toolbar, |d| d.flex_shrink())
             .when(!in_toolbar, |d| d.flex_none())
             .px(px(PAD_X - 6.))
-            .child(self.tool_grip(crate::docks::Tool::Terminal))
             .children(workspace_switcher)
             .when(self.active_tool_tab() != Some(crate::docks::Tool::Terminal), |d| d
                 .child(div().pl_1().pr_1().text_size(px(11.)).text_color(rgb(FAINT)).child("Terminal")))
@@ -788,8 +784,6 @@ impl Gx {
                     cx.notify();
                 })))
             })
-            .child(button("term-hosts", "Hosts").w(px(44.)).flex_none().text_size(px(11.))
-                .on_click(cx.listener(|this, _, _, cx| this.open_remote_hosts(cx))))
             .child(button("term-hide", "").child(crate::ui::dropdown_chevron(MUTED)).on_click(cx.listener(|this, _, _, cx| {
                 this.term.open = false;
                 this.term.focused = false;
@@ -846,7 +840,6 @@ impl Gx {
                         .children(status(s))
                         .child(div().flex_shrink().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_color(rgb(INK)).child(name))
                         .children(dir.map(|d| div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_color(rgb(FAINT)).child(d)))
-                        .when(s.remote.is_some() && s.exited, |d| d.child(div().text_size(px(10.5)).text_color(rgb(FAINT)).child("Closed")))
                 }))
                 .child(new_tab)
                 .into_any_element();

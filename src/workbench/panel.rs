@@ -25,7 +25,7 @@ impl Gx {
         if tab == Tab::Files {
             if self.bench.tree.is_none() {
                 self.load_tree(cx);
-            } else if self.remote_host.is_none() {
+            } else {
                 self.read_file_tree(self.bench.tree_dirs.clone(), cx);
             }
         }
@@ -75,17 +75,13 @@ impl Gx {
         cx.spawn(async move |this, cx| {
             let source = dir.clone();
             let result = cx.background_executor().spawn(async move {
-                let (listing, dirs) = if dir.host.is_some() {
-                    (dir.remote_listing("", compose::LIST_LIMIT)?, None)
-                } else if let Some((paths, dirs)) = scan_local_tree(&dir.path, previous.as_deref()) {
-                    (Listing { paths, partial: HashSet::new() }, Some(Arc::new(dirs)))
-                } else {
+                let Some((paths, dirs)) = scan_local_tree(&dir.path, previous.as_deref()) else {
                     return Ok(None);
                 };
-                let refs: Vec<&str> = listing.paths.iter().map(String::as_str).collect();
+                let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
                 let tree = build_tree(&refs);
                 let rows = visible_file_rows(&tree, &open);
-                Ok::<_, String>(Some((tree, listing, dirs, rows, open)))
+                Ok::<_, String>(Some((tree, Arc::new(dirs), rows, open)))
             }).await;
             let _ = this.update(cx, |this, cx| {
                 if this.bench.tree_revision != revision || Directory::from_view(this) != source {
@@ -93,71 +89,15 @@ impl Gx {
                 }
                 this.bench.loading_tree = false;
                 this.bench.last_tree_check = Some(Instant::now());
-                if source.host.is_none() {
-                    crate::wake::poke();
-                }
+                crate::wake::poke();
                 match result {
-                    Ok(Some((tree, listing, dirs, rows, open))) => {
+                    Ok(Some((tree, dirs, rows, open))) => {
                         this.bench.file_rows = Arc::new(if this.bench.dirs_open == open { rows } else { visible_file_rows(&tree, &this.bench.dirs_open) });
                         this.bench.tree = Some(tree);
-                        this.bench.tree_partial = listing.partial;
-                        this.bench.tree_paths = if source.host.is_some() { listing.paths } else { Vec::new() };
-                        this.bench.tree_dirs = dirs;
-                        this.load_open_partial_dirs(cx);
+                        this.bench.tree_dirs = Some(dirs);
                     }
                     Ok(None) => return,
                     Err(error) => this.set_notice(error),
-                }
-                cx.notify();
-            });
-        }).detach();
-    }
-
-    /// Lists open folders the remote tree has only in part, each on its own.
-    pub(super) fn load_open_partial_dirs(&mut self, cx: &mut Context<Self>) {
-        let b = &self.bench;
-        let mut open: Vec<String> = b.tree_partial.iter()
-            .filter(|dir| !dir.is_empty() && b.dirs_open.contains(*dir) && !b.tree_loading_dirs.contains(*dir))
-            .cloned().collect();
-        // A folder's own listing covers its subfolders; they get theirs after.
-        open.sort();
-        open.dedup_by(|later, earlier| later.starts_with(&format!("{earlier}/")));
-        for dir in open {
-            self.load_tree_dir(dir, cx);
-        }
-    }
-
-    /// Lists one folder of the remote tree on its own, filling in what the
-    /// workspace listing left out.
-    pub(super) fn load_tree_dir(&mut self, path: String, cx: &mut Context<Self>) {
-        if self.remote_host.is_none() || !self.bench.tree_loading_dirs.insert(path.clone()) {
-            return;
-        }
-        let dir = Directory::from_view(self);
-        let revision = self.bench.tree_revision;
-        cx.spawn(async move |this, cx| {
-            let source = dir.clone();
-            let sub = path.clone();
-            let result = cx.background_executor().spawn(async move { dir.remote_listing(&sub, compose::LIST_LIMIT) }).await;
-            let _ = this.update(cx, |this, cx| {
-                if this.bench.tree_revision != revision || Directory::from_view(this) != source {
-                    return;
-                }
-                this.bench.tree_loading_dirs.remove(&path);
-                match result {
-                    Ok(listing) => {
-                        merge_listing(&mut this.bench.tree_paths, &mut this.bench.tree_partial, &path, listing);
-                        let refs: Vec<&str> = this.bench.tree_paths.iter().map(String::as_str).collect();
-                        let tree = build_tree(&refs);
-                        this.bench.file_rows = Arc::new(visible_file_rows(&tree, &this.bench.dirs_open));
-                        this.bench.tree = Some(tree);
-                        this.load_open_partial_dirs(cx);
-                    }
-                    Err(error) => {
-                        // Don't try again on every open; Refresh lists everything anew.
-                        this.bench.tree_partial.remove(&path);
-                        this.set_notice(error);
-                    }
                 }
                 cx.notify();
             });
@@ -176,11 +116,10 @@ impl Gx {
         self.bench.tree_requested = false;
         self.bench.tree_dirs = None;
         self.bench.last_tree_check = None;
-        self.bench.tree_loading_dirs.clear();
     }
 
     pub(super) fn next_file_tree_check(&self) -> Option<Instant> {
-        (self.remote_host.is_none() && self.shown && self.bench.open
+        (self.shown && self.bench.open
             && self.bench.tab() == Tab::Files && self.bench.tree.is_some() && !self.bench.loading_tree)
             .then(|| self.bench.last_tree_check.map_or_else(Instant::now, |t| t + FILE_TREE_CHECK_INTERVAL))
     }
@@ -231,11 +170,8 @@ impl Gx {
             return;
         }
         let dir = Directory::from_view(self);
-        let remote = dir.host.is_some();
-        let title = if remote { "Permanently delete" } else { "Move to Trash" };
-        let action = if remote { "Delete" } else { "Move to Trash" };
-        let answer = window.prompt(gpui::PromptLevel::Warning, &format!("{title} “{}”?", file_name(&path)),
-            Some(&path), &["Cancel", action], cx);
+        let answer = window.prompt(gpui::PromptLevel::Warning, &format!("Move to Trash “{}”?", file_name(&path)),
+            Some(&path), &["Cancel", "Move to Trash"], cx);
         cx.spawn(async move |this, cx| {
             if answer.await.ok() == Some(1) {
                 let _ = this.update(cx, |this, cx| {
@@ -401,11 +337,10 @@ impl Gx {
     /// Called every frame: polls git, follows the open file on disk, and
     /// clears old notices.
     pub fn tick_workbench(&mut self, cx: &mut Context<Self>) {
-        let remote = self.remote_host.is_some();
         self.tick_file_tabs(cx);
         let every = self.git_poll_every();
         // Nobody sees git status in a background window; activating it pokes the tick.
-        if self.window_active && (!remote || (self.shown && self.bench.open)) && self.bench.last_poll.is_none_or(|t| t.elapsed() >= every) {
+        if self.window_active && self.bench.last_poll.is_none_or(|t| t.elapsed() >= every) {
             self.poll_git(cx);
         }
         if self.bench.notice.as_ref().is_some_and(|(_, t)| t.elapsed() > Duration::from_secs(5)) {
@@ -420,10 +355,6 @@ impl Gx {
         }
         if self.next_file_tree_check().is_some_and(|due| due <= Instant::now()) {
             self.read_file_tree(self.bench.tree_dirs.clone(), cx);
-        }
-        if remote {
-            self.follow_remote_file(cx);
-            return;
         }
         // Pick up edits made on disk (by the agent, say) while there are none here.
         let due = self.bench.last_disk_check.is_none_or(|t| t.elapsed() > Duration::from_millis(1500));
@@ -458,86 +389,26 @@ impl Gx {
             }
         };
         for file in self.bench.files() {
-            if file.remote_save.is_some() {
-                at(Some(Instant::now() + Duration::from_millis(100)));
-            }
             at(file.save_due);
         }
         at(self.bench.notice.as_ref().map(|(_, t)| *t + Duration::from_secs(5)));
-        let remote = self.remote_host.is_some();
-        if self.window_active && (!remote || (self.shown && self.bench.open)) && !self.bench.polling {
+        if self.window_active && !self.bench.polling {
             at(Some(self.bench.last_poll.map_or_else(Instant::now, |t| t + self.git_poll_every())));
         }
-        if self.window_active && self.bench.file.viewing.is_some() && (!remote || self.shown) {
-            let every = if remote { REMOTE_FOLLOW_EVERY } else { Duration::from_millis(1500) };
-            at(Some(self.bench.last_disk_check.map_or_else(Instant::now, |t| t + every)));
+        if self.window_active && self.bench.file.viewing.is_some() {
+            at(Some(self.bench.last_disk_check.map_or_else(Instant::now, |t| t + Duration::from_millis(1500))));
         }
         at(self.next_file_tree_check());
         next
     }
 
-    /// How often git status is read: quickly for an open local panel,
-    /// less often over SSH, and rarely while the host isn't answering.
+    /// How often git status is read: quickly for an open panel.
     fn git_poll_every(&self) -> Duration {
-        let remote = self.remote_host.is_some();
-        if remote && self.bench.offline.is_some() {
-            Duration::from_secs(20)
-        } else if self.bench.open && !remote {
+        if self.bench.open {
             Duration::from_millis(2000)
         } else {
             Duration::from_millis(8000)
         }
-    }
-
-    /// Reloads the open remote file when it changed on the host (the agent
-    /// edited it, say) and there are no edits here, as local files do.
-    /// Compares checksums so an unchanged file isn't downloaded again.
-    fn follow_remote_file(&mut self, cx: &mut Context<Self>) {
-        let b = &self.bench;
-        let Some(v) = &b.file.viewing else { return };
-        let due = b.last_disk_check.is_none_or(|t| t.elapsed() >= REMOTE_FOLLOW_EVERY);
-        if !due || !self.window_active || !self.shown || b.following || b.offline.is_some()
-            || v.note.is_some() || b.file.dirty() || b.file.remote_save.is_some() || b.file.save_conflict
-        {
-            return;
-        }
-        let (path, id) = (v.path.clone(), b.file.id);
-        let have = posix_cksum(b.file.saved.as_bytes());
-        self.bench.last_disk_check = Some(Instant::now());
-        self.bench.following = true;
-        let dir = Directory::from_view(self);
-        cx.spawn(async move |this, cx| {
-            let source = dir.clone();
-            let rel = path.clone();
-            let fresh = cx.background_executor().spawn(async move {
-                if dir.remote_checksum(&rel)? == have {
-                    return Ok(None);
-                }
-                dir.read_file(&rel).map(Some)
-            }).await;
-            let _ = this.update(cx, |this, cx| {
-                this.bench.following = false;
-                this.bench.last_disk_check = Some(Instant::now());
-                let Ok(Some(bytes)) = fresh else { return };
-                if Directory::from_view(this) != source || bytes.len() > EDIT_MAX_BYTES || bytes.iter().take(8000).any(|&x| x == 0) {
-                    return;
-                }
-                let Ok(text) = String::from_utf8(bytes) else { return };
-                let file = &mut this.bench.file;
-                if file.id != id || file.path() != Some(path.as_str()) || file.dirty() || file.remote_save.is_some() || text == file.saved {
-                    return;
-                }
-                let mut at = file.code.cursor().min(text.len());
-                while !text.is_char_boundary(at) {
-                    at -= 1;
-                }
-                file.code.set_text(&text);
-                file.code.move_to(at);
-                file.saved = text;
-                file.save_conflict = false;
-                cx.notify();
-            });
-        }).detach();
     }
 
     pub(super) fn poll_git(&mut self, cx: &mut Context<Self>) {
@@ -547,9 +418,7 @@ impl Gx {
         self.bench.polling = true;
         self.bench.last_poll = Some(Instant::now());
         let dir = Directory::from_view(self);
-        let look_worktree = self.bench.linked_worktree.is_none() && self.remote_host.is_none();
-        // Outside git, a remote Files tree has nothing else to say it changed.
-        let fingerprint = self.remote_host.is_some() && self.bench.open && self.bench.tab() == Tab::Files;
+        let look_worktree = self.bench.linked_worktree.is_none();
         let collapsed = self.bench.collapsed.clone();
         let mut expanded: HashSet<String> = self.bench.expanded.clone();
         if let Some(Doc::Diff { change, .. }) = &self.bench.doc {
@@ -564,7 +433,6 @@ impl Gx {
                     let all_rows = change_rows(&status, &HashSet::new());
                     let rows = visible_change_rows(&all_rows, &collapsed);
                     let count = status.changes.iter().map(|c| c.path.as_str()).collect::<HashSet<_>>().len();
-                    let fingerprint = (fingerprint && !status.repo).then(|| dir.remote_tree_fingerprint().ok()).flatten();
                     let diffs: HashMap<String, Vec<DiffLine>> = status
                         .changes
                         .iter()
@@ -575,7 +443,7 @@ impl Gx {
                         let here = dir.path.canonicalize().unwrap_or_else(|_| dir.path.clone());
                         crate::shell::project_of(&here) != here
                     });
-                    Ok::<_, String>((status, diffs, linked, fingerprint, rows, all_rows, count, collapsed))
+                    Ok::<_, String>((status, diffs, linked, rows, all_rows, count, collapsed))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -583,31 +451,14 @@ impl Gx {
                 let b = &mut this.bench;
                 b.polling = false;
                 b.last_poll = Some(Instant::now());
-                let (status, diffs, linked, fingerprint, rows, all_rows, count, collapsed) = match result {
+                let (status, diffs, linked, rows, all_rows, count, collapsed) = match result {
                     Ok(data) => data,
                     Err(error) => {
-                        let lost = crate::remote::unreachable(&error) || crate::remote::needs_login(&error);
-                        // Say it once; the next poll that gets through says it's back.
-                        if !lost || b.offline.is_none() {
-                            this.set_notice(error.clone());
-                        }
-                        if lost {
-                            this.bench.offline = Some(error);
-                        }
+                        this.set_notice(error);
                         cx.notify();
                         return;
                     }
                 };
-                if b.offline.take().is_some() {
-                    this.set_notice("Connected to the remote host again");
-                }
-                let b = &mut this.bench;
-                let mut tree_changed = this.remote_host.is_some() && b.status.changes.iter().map(|c| &c.path)
-                    .ne(status.changes.iter().map(|c| &c.path));
-                if let Some(fingerprint) = fingerprint {
-                    tree_changed |= b.tree_fingerprint.as_ref().is_some_and(|old| *old != fingerprint);
-                    b.tree_fingerprint = Some(fingerprint);
-                }
                 b.repo = Some(status.repo);
                 b.change_rows = Arc::new(if b.collapsed == collapsed { rows } else { visible_change_rows(&all_rows, &b.collapsed) });
                 b.all_change_rows = all_rows;
@@ -631,14 +482,6 @@ impl Gx {
                     }
                 }
                 b.diffs.extend(diffs);
-                if tree_changed {
-                    if b.open && b.tab() == Tab::Files {
-                        this.load_tree(cx);
-                    } else {
-                        b.tree = None;
-                        this.invalidate_file_tree();
-                    }
-                }
                 cx.notify();
             })
             .ok();
@@ -740,20 +583,12 @@ impl Gx {
         }
         self.save_on_tab_switch();
         self.bench.file_request += 1;
-        let lines = if self.remote_host.is_some() {
-            self.bench.diffs.get(&c.key()).cloned().unwrap_or_default()
-        } else {
-            read_diff(&Directory::from_view(self), c)
-        };
+        let lines = read_diff(&Directory::from_view(self), c);
         self.bench.blur();
         self.bench.find_open = false;
         self.bench.diff_scroll = Default::default();
         self.bench.doc = Some(Doc::Diff { change: c.clone(), lines });
         self.load_diff_images(c, cx);
-        if self.remote_host.is_some() {
-            self.bench.last_poll = None;
-            self.poll_git(cx);
-        }
     }
 
     /// For an image, read both sides so the diff can show them.

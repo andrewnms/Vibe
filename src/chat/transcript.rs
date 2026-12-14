@@ -328,12 +328,11 @@ impl Gx {
     pub(crate) fn open_link_file(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
         let open = |host: &mut Gx, cx: &mut Context<Gx>| {
-            let workspace = if host.remote_host.is_none() { host.workspace.canonicalize().unwrap_or_else(|_| host.workspace.clone()) } else { host.workspace.clone() };
-            let path = if host.remote_host.is_none() { path.canonicalize().unwrap_or_else(|_| path.clone()) } else { path.clone() };
+            let workspace = host.workspace.canonicalize().unwrap_or_else(|_| host.workspace.clone());
+            let path = path.canonicalize().unwrap_or_else(|_| path.clone());
             let name = match path.strip_prefix(&workspace) {
                 Ok(rel) => rel.to_string_lossy().into_owned(),
-                Err(_) if host.remote_host.is_none() => path.to_string_lossy().into_owned(),
-                Err(_) => { host.flash = Some(("File is outside the remote workspace".into(), Instant::now())); return; }
+                Err(_) => path.to_string_lossy().into_owned(),
             };
             if !host.view_file(&name, cx) { host.flash = Some(("A file is already opening".into(), Instant::now())); }
             cx.notify();

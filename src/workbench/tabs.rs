@@ -67,7 +67,7 @@ impl Gx {
     }
 
     pub fn has_unsettled_file_edits(&self) -> bool {
-        self.bench.file_busy || self.bench.files().any(|file| file.dirty() || file.remote_save.is_some())
+        self.bench.file_busy || self.bench.files().any(FileBuffer::dirty)
     }
 
     pub(super) fn save_tabs_before_change(&mut self, prefix: Option<&str>) -> bool {
@@ -83,7 +83,7 @@ impl Gx {
             if file.dirty() && let Some(message) = file.save(&dir, false) {
                 notice = Some(message);
             }
-            ready &= !file.dirty() && file.remote_save.is_none();
+            ready &= !file.dirty();
         }
         if let Some(notice) = notice {
             self.set_notice(notice);
@@ -112,38 +112,24 @@ impl Gx {
         self.reels.release_focus();
         self.term.focused = false;
         self.bench.file.code.ime_unmark();
-        if self.bench.file.remote_save.is_some() && self.bench.file.dirty() {
-            self.bench.file.save_due = Some(Instant::now());
-        } else {
-            self.try_save_current_file(true);
-        }
+        self.try_save_current_file(true);
     }
 
     pub(super) fn tick_file_tabs(&mut self, cx: &mut Context<Self>) {
         let now = Instant::now();
         let mut notice = None;
         let mut changed = false;
-        let mut close = Vec::new();
         let busy = self.bench.file_busy;
         let mut directory = None;
-        let source = (&self.workspace, &self.remote_host);
+        let source = &self.workspace;
         for file in self.bench.files_mut() {
-            if file.poll_save(&mut notice) {
-                changed = true;
-                if std::mem::take(&mut file.close_when_saved) && !file.dirty() {
-                    close.push(file.id);
-                }
-            }
             if !busy && file.auto_save_ready(now) {
-                let dir = directory.get_or_insert_with(|| Directory { path: source.0.clone(), host: source.1.clone() });
+                let dir = directory.get_or_insert_with(|| Directory { path: source.clone() });
                 if let Some(message) = file.save(dir, true) {
                     notice = Some(message);
                 }
                 changed = true;
             }
-        }
-        for id in close {
-            self.remove_file_tab(id);
         }
         if let Some(notice) = notice {
             self.set_notice(notice);
@@ -195,9 +181,7 @@ impl Gx {
         let Some(file) = self.bench.file_by_id_mut(id) else { return };
         file.code.ime_unmark();
         let notice = if file.dirty() { file.save(&dir, false) } else { None };
-        let can_close = file.remote_save.is_none() && !file.dirty();
-        file.close_when_saved = file.remote_save.is_some();
-        if can_close {
+        if !file.dirty() {
             self.remove_file_tab(id);
         }
         if let Some(notice) = notice {
@@ -325,35 +309,12 @@ impl Gx {
     pub(super) fn load_file_tab(&mut self, path: String, id: u64, reload: bool, hit: Option<crate::code_search::Hit>, cx: &mut Context<Self>) {
         let dir = Directory::from_view(self);
         self.bench.file_request += 1;
-        let request = self.bench.file_request;
         if matches!(media_kind_for(&path), Some(MediaKind::Audio | MediaKind::Video)) {
             self.finish_file_tab(path, id, Ok(Vec::new()), reload, true, hit.as_ref(), cx);
             return;
         }
-        if dir.host.is_none() {
-            let result = dir.read_file_preview(&path);
-            self.finish_file_tab(path, id, result, reload, true, hit.as_ref(), cx);
-            return;
-        }
-
-        let epoch = self.bench.file_epoch;
-        self.set_notice("Opening remote file…");
-        cx.spawn(async move |this, cx| {
-            let source = dir.clone();
-            let target = path.clone();
-            let result = cx.background_executor().spawn(async move { dir.read_file_preview(&target) }).await;
-            let _ = this.update(cx, |this, cx| {
-                if this.bench.file_epoch != epoch || Directory::from_view(this) != source {
-                    return;
-                }
-                let activate = this.bench.file_request == request;
-                if activate {
-                    this.bench.notice = None;
-                }
-                this.finish_file_tab(path, id, result, reload, activate, hit.as_ref(), cx);
-                cx.notify();
-            });
-        }).detach();
+        let result = dir.read_file_preview(&path);
+        self.finish_file_tab(path, id, result, reload, true, hit.as_ref(), cx);
     }
 
     pub(super) fn finish_file_tab(&mut self, path: String, id: u64, result: Result<Vec<u8>, String>, reload: bool,
@@ -446,7 +407,7 @@ impl Gx {
             },
         };
         file.markdown_preview = note.is_none() && is_markdown_file(&path);
-        file.mtime = self.remote_host.is_none().then(|| mtime(&self.workspace.join(&path))).flatten();
+        file.mtime = mtime(&self.workspace.join(&path));
         file.viewing = Some(Viewed { lang: lang_for(&path), path, note });
         file
     }
