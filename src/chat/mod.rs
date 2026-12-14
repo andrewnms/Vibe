@@ -52,7 +52,7 @@ use crate::{
     docks,
     editor::{self, Editor, EditorHost, PromptElement, Unit},
     file_icons, inbox, keymap, mcp, md, media, open_main_window, panels,
-    reels, registry, remote, run, select, session, shell, swipe, terminal,
+    reels, registry, remote, select, session, shell, swipe, terminal,
     theme::{self, px, rgb, rgba, Appearance},
     themes,
     ui::*,
@@ -276,7 +276,6 @@ pub(crate) struct Gx {
     pub(crate) link_menu: Option<LinkMenu>,
     pub(crate) term: terminal::Terminal,
     pub(crate) remote: panels::RemotePicker,
-    pub(crate) run: run::Runner,
     /// The built-in MCP server that lets the agent use the terminal.
     pub(crate) terminal_mcp: Option<terminal::mcp::Server>,
 

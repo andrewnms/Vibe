@@ -41,6 +41,7 @@ impl Shell {
             focus: cx.focus_handle(),
             recent: Vec::new(),
             cycler: None,
+            card_filter: None,
             persist: restore,
             last_saved: String::new(),
             _saver: Vec::new(),

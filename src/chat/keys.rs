@@ -239,10 +239,6 @@ impl Gx {
                 this.close_chat(this.chat_focus, window, cx);
             }
         }))
-        .on_action(cx.listener(|this, _: &RunApp, _, cx| {
-            this.run_shortcut(cx);
-            cx.notify();
-        }))
         .on_action(cx.listener(|this, _: &Find, _, cx| {
             this.open_find(false);
             cx.notify();
@@ -351,6 +347,15 @@ impl Gx {
                 window.remove_window();
             }
             cx.notify();
+        }))
+        // Like Close window: the search box or settings go first; else the
+        // window's shell closes the workspace.
+        .on_action(cx.listener(|this, _: &CloseWorkspace, _, cx| {
+            if this.palette.take().is_some() || std::mem::take(&mut this.settings) {
+                cx.notify();
+            } else {
+                cx.propagate();
+            }
         }))
         .on_action(cx.listener(|_, _: &Minimize, window, _| window.minimize_window()))
         .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.set_zoom(theme::step_zoom(this.zoom, true), cx)))

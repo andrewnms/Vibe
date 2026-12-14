@@ -149,7 +149,6 @@ impl Gx {
             link_menu: None,
             term: terminal::Terminal::default(),
             remote: panels::RemotePicker::default(),
-            run: run::Runner::default(),
             terminal_mcp,
             sidebar: false,
             history_menu: false,

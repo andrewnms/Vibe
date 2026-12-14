@@ -1,4 +1,5 @@
-//! The ⌃Tab workspace cards and trackpad swipes between workspaces.
+//! The workspace cards (⌘R, ⌃Tab, a pinch), the ⌘1…⌘9 / ⌘T / ⌘W
+//! workspace keys, and trackpad swipes between workspaces.
 
 use super::*;
 
@@ -16,12 +17,8 @@ impl Shell {
             None => {
                 // What's on screen now (the cards aren't drawn yet).
                 self.snap_panes(window, cx);
-                let mut order: Vec<u64> = vec![self.focused];
-                for id in self.recent.iter().chain(self.views.iter().map(|v| &v.id)) {
-                    if !order.contains(id) && self.view(*id).is_some() {
-                        order.push(*id);
-                    }
-                }
+                self.card_filter = None;
+                let order = self.card_order();
                 let n = order.len();
                 let i = if n < 2 { 0 } else if back { n - 1 } else { 1 };
                 self.cycler = Some((order, i));
@@ -29,6 +26,99 @@ impl Shell {
             }
         }
         cx.notify();
+    }
+
+    /// The current workspace, then the rest by when they were last used.
+    fn card_order(&self) -> Vec<u64> {
+        let mut order: Vec<u64> = vec![self.focused];
+        for id in self.recent.iter().chain(self.views.iter().map(|v| &v.id)) {
+            if !order.contains(id) && self.view(*id).is_some() {
+                order.push(*id);
+            }
+        }
+        order
+    }
+
+    /// ⌘R: the cards with the last workspace used picked, or put them away.
+    pub(super) fn toggle_cards(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cycler.is_some() {
+            self.cancel_cycler(window, cx);
+        } else {
+            self.cycle(false, window, cx);
+        }
+    }
+
+    /// Show only the cards whose name has `filter` in it, the first picked.
+    /// None is not filtering, where h, j, k and l move instead of typing.
+    fn filter_cards(&mut self, filter: Option<String>, cx: &mut Context<Self>) {
+        let q = filter.as_deref().unwrap_or_default().to_lowercase();
+        let order = self
+            .card_order()
+            .into_iter()
+            .filter(|id| {
+                q.is_empty()
+                    || self.view(*id).is_some_and(|v| {
+                        let g = v.gx.read(cx);
+                        format!("{} {}", card_title(g), g.place).to_lowercase().contains(&q)
+                    })
+            })
+            .collect();
+        self.cycler = Some((order, 0));
+        self.card_filter = filter;
+        cx.notify();
+    }
+
+    /// Up or down a row of the grid.
+    fn card_row(&mut self, down: bool, window: &Window, cx: &mut Context<Self>) {
+        let cols = cards_per_row(window);
+        let Some((order, i)) = self.cycler.as_mut() else { return };
+        *i = row_step(*i, order.len(), cols, down);
+        cx.notify();
+    }
+
+    /// ⌘1…⌘9: the nth workspace, in the order they were opened.
+    pub(super) fn jump_to(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.views.get(n).map(|v| v.id) else { return };
+        self.cycler = None;
+        self.show(id, window, cx);
+    }
+
+    /// ⌘T and the last card: another workspace in the current folder.
+    pub(super) fn new_workspace_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.cycler = None;
+        let here = self.view(self.focused).map(|v| (v.path.clone(), v.machine.clone()));
+        match here {
+            Some((path, None)) if path.is_dir() && path != Path::new("/") => self.new_workspace(path, window, cx),
+            Some((path, Some(host))) => {
+                let id = self.open_view(path, Some(host), window, cx);
+                self.show(id, window, cx);
+            }
+            _ => self.toggle_switcher(window, cx),
+        }
+    }
+
+    /// ⌘W: close the workspace with the keyboard (the picked card while
+    /// the cards are up). With only one left, close the window instead.
+    pub(super) fn close_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.views.len() < 2 {
+            window.remove_window();
+            return;
+        }
+        match self.cycler.as_ref().map(|(order, i)| order.get(*i).copied()) {
+            Some(Some(id)) => self.close_card(id, window, cx),
+            Some(None) => {}
+            None => self.close_workspace(self.focused, window, cx),
+        }
+    }
+
+    /// Close a card's workspace and keep the cards up, picking its neighbour.
+    fn close_card(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_workspace(id, window, cx);
+        if let Some((order, i)) = self.cycler.as_mut() {
+            order.retain(|x| *x != id);
+            *i = (*i).min(order.len().saturating_sub(1));
+        }
+        window.focus(&self.focus);
     }
 
     /// The cards with the current workspace picked (a pinch, the button).
@@ -286,18 +376,57 @@ impl Shell {
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &crate::actions::NextWorkspace, window, cx| this.cycle(false, window, cx)))
             .on_action(cx.listener(|this, _: &crate::actions::PreviousWorkspace, window, cx| this.cycle(true, window, cx)))
+            .on_action(cx.listener(|this, _: &crate::actions::CloseWorkspace, window, cx| this.close_current(window, cx)))
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                match ev.keystroke.key.as_str() {
+                let ks = &ev.keystroke;
+                let typing = this.card_filter.is_some();
+                let plain = !(ks.modifiers.platform || ks.modifiers.control || ks.modifiers.alt || ks.modifiers.function);
+                // h j k l move until a filter is being typed; ⇧ types them.
+                let vim = plain && !typing && !ks.modifiers.shift;
+                match ks.key.as_str() {
                     "escape" => this.cancel_cycler(window, cx),
-                    "enter" | "space" => this.commit_cycler(window, cx),
-                    "right" | "down" => this.cycle(false, window, cx),
-                    "left" | "up" => this.cycle(true, window, cx),
-                    "tab" => this.cycle(ev.keystroke.modifiers.shift, window, cx),
+                    "enter" => this.commit_cycler(window, cx),
+                    "space" if !typing => this.commit_cycler(window, cx),
+                    "right" => this.cycle(false, window, cx),
+                    "left" => this.cycle(true, window, cx),
+                    "down" => this.card_row(true, window, cx),
+                    "up" => this.card_row(false, window, cx),
+                    "l" if vim => this.cycle(false, window, cx),
+                    "h" if vim => this.cycle(true, window, cx),
+                    "j" if vim => this.card_row(true, window, cx),
+                    "k" if vim => this.card_row(false, window, cx),
+                    "tab" => this.cycle(ks.modifiers.shift, window, cx),
+                    "backspace" if typing => {
+                        let mut filter = this.card_filter.clone().unwrap_or_default();
+                        let filter = filter.pop().map(|_| filter);
+                        this.filter_cards(filter, cx);
+                    }
+                    // "/" starts an empty filter, so a name starting with h, j, k or l can be typed.
+                    "/" if plain && !typing => this.filter_cards(Some(String::new()), cx),
+                    _ if plain => {
+                        if let Some(ch) = ks.key_char.as_deref().filter(|ch| !ch.chars().any(char::is_control)) {
+                            let filter = this.card_filter.clone().unwrap_or_default() + ch;
+                            this.filter_cards(Some(filter), cx);
+                        }
+                    }
                     _ => {}
                 }
                 cx.stop_propagation();
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.cancel_cycler(window, cx)))
+            .when_some(self.card_filter.clone(), |d, filter| {
+                let label = if filter.is_empty() {
+                    "Type a name to filter".to_string()
+                } else if order.is_empty() {
+                    format!("No workspace matches “{filter}”")
+                } else {
+                    format!("“{filter}”")
+                };
+                d.child(
+                    div().absolute().top(px(18.)).left_0().right_0().flex().justify_center()
+                        .child(div().text_size(px(13.)).text_color(rgb(MUTED)).child(label)),
+                )
+            })
             .child(row)
             .into_any_element()
     }
@@ -306,13 +435,11 @@ impl Shell {
     pub(super) fn render_card(&self, v: &View, index: usize, picked: bool, closable: bool, cx: &mut Context<Self>) -> AnyElement {
         let g = v.gx.read(cx);
         let id = v.id;
-        let title = g
-            .conv.title
-            .clone()
-            .or_else(|| g.conv.turns.first().map(|t| t.prompt.clone()).filter(|p| !p.trim().is_empty()))
-            .unwrap_or_else(|| "New conversation".into());
-        let title: String = title.lines().next().unwrap_or_default().to_string();
-        let place = g.place.clone();
+        let title = card_title(g);
+        // Its ⌘1…⌘9 key: where it sits in the order the workspaces were opened.
+        let key = self.views.iter().position(|x| x.id == id).filter(|n| *n < 9)
+            .map(|n| crate::keymap::hint(&format!("Workspace{}", n + 1))).unwrap_or_default();
+        let place = [g.place.clone(), key].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let group: SharedString = format!("card-{id}").into();
         let mut thumb = div()
             .relative()
@@ -380,12 +507,7 @@ impl Shell {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.close_workspace(id, window, cx);
-                        if let Some((order, i)) = this.cycler.as_mut() {
-                            order.retain(|x| *x != id);
-                            *i = (*i).min(order.len().saturating_sub(1));
-                        }
-                        window.focus(&this.focus);
+                        this.close_card(id, window, cx);
                     })),
             );
         }
@@ -485,20 +607,39 @@ impl Shell {
                 ),
             )
             .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child("New workspace"))
-            .child(div().text_size(px(10.5)).text_color(rgb(FAINT)).child(crate::keymap::hint("ToggleSwitcher")))
+            .child(div().text_size(px(10.5)).text_color(rgb(FAINT)).child(crate::keymap::hint("NewWorkspace")))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.cycler = None;
-                let here = this.view(this.focused).map(|v| (v.path.clone(), v.machine.clone()));
-                match here {
-                    Some((path, None)) if path.is_dir() && path != Path::new("/") => this.new_workspace(path, window, cx),
-                    Some((path, Some(host))) => {
-                        let id = this.open_view(path, Some(host), window, cx);
-                        this.show(id, window, cx);
-                    }
-                    _ => this.toggle_switcher(window, cx),
-                }
-            }))
+            .on_click(cx.listener(|this, _, window, cx| this.new_workspace_here(window, cx)))
             .into_any_element()
     }
+}
+
+/// A card's name: its conversation's title, else its first prompt.
+fn card_title(g: &Gx) -> String {
+    let title = g
+        .conv.title
+        .clone()
+        .or_else(|| g.conv.turns.first().map(|t| t.prompt.clone()).filter(|p| !p.trim().is_empty()))
+        .unwrap_or_else(|| "New conversation".into());
+    title.lines().next().unwrap_or_default().to_string()
+}
+
+/// Card `i` of `n`, `cols` to a row, moved a row up or down. Down into a
+/// short last row lands on its last card; past the edges it stays put.
+pub(super) fn row_step(i: usize, n: usize, cols: usize, down: bool) -> usize {
+    let last = n.saturating_sub(1);
+    match down {
+        true if i / cols < last / cols => (i + cols).min(last),
+        true => i,
+        false => i.checked_sub(cols).unwrap_or(i),
+    }
+}
+
+/// How many cards fit in a row of the grid, as `render_cycler` lays it out.
+// ponytail: mirrors render_cycler's max width, padding and gaps; change them together.
+fn cards_per_row(window: &Window) -> usize {
+    let z = crate::theme::zoom();
+    let width = f32::from(window.viewport_size().width);
+    let row = ((width - 48.).max(CARD_W + 16.) * z).min(width - 48. * z);
+    ((row + 10. * z) / ((CARD_W + 20.) * z)).floor().max(1.) as usize
 }

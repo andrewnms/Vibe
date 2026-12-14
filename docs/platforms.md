@@ -42,8 +42,8 @@ notifications need the session's D-Bus notification service.
 
 gx uses `$SHELL` on Unix, with Bash or `/bin/sh` as a fallback. Windows uses
 PowerShell 7 when installed, then Windows PowerShell, then `%COMSPEC%`.
-Set `GX_SHELL` to choose an explicit shell executable. Run targets are commands
-for that shell; commands using Bash syntax need Bash on Windows or a matching
+Set `GX_SHELL` to choose an explicit shell executable. Terminal commands run in
+that shell; commands using Bash syntax need Bash on Windows or a matching
 PowerShell command. gx does not translate arbitrary project scripts.
 
 Executable discovery handles Windows `PATHEXT`, including npm's `.cmd` shims.

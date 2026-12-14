@@ -15,15 +15,14 @@ fn task_worktree_lifecycle() {
     sh(&project, &["config", "user.email", "t@t"]);
     sh(&project, &["config", "user.name", "t"]);
     std::fs::write(project.join("a.txt"), "one\n").unwrap();
-    std::fs::create_dir_all(project.join(".gx")).unwrap();
-    std::fs::write(project.join(".gx/run.json"), "{}").unwrap();
-    std::fs::write(project.join(".gitignore"), ".gx/\n").unwrap();
+    std::fs::write(project.join(".env"), "A=1\n").unwrap();
+    std::fs::write(project.join(".gitignore"), ".env\n").unwrap();
     sh(&project, &["add", "-A"]);
     sh(&project, &["commit", "-qm", "init"]);
 
     let wt_path = create_worktree_at(&project, &project, &base.join("worktrees"));
     let wt_path = wt_path.unwrap();
-    assert!(wt_path.join(".gx/run.json").is_file(), "untracked run config is copied");
+    assert!(wt_path.join(".env").is_file(), "untracked .env is copied");
     assert_eq!(project_of(&wt_path), project);
     assert!(place_label(&wt_path).starts_with("proj › task-"));
 
@@ -174,6 +173,18 @@ fn grid_rows_can_resize_their_widths_independently() {
     let width = |panes: &Vec<(u64, Rect)>, id| panes.iter().find(|(pane, _)| *pane == id).unwrap().1.w;
     assert!(width(&after, 0) > width(&before, 0));
     assert_eq!(width(&after, 2), width(&before, 2));
+}
+
+#[test]
+fn card_grid_rows() {
+    use super::cycler::row_step;
+    // Five cards, three to a row: 0 1 2 / 3 4.
+    assert_eq!(row_step(1, 5, 3, true), 4);
+    assert_eq!(row_step(2, 5, 3, true), 4, "into the short last row");
+    assert_eq!(row_step(4, 5, 3, true), 4, "no row below");
+    assert_eq!(row_step(4, 5, 3, false), 1);
+    assert_eq!(row_step(1, 5, 3, false), 1, "no row above");
+    assert_eq!(row_step(0, 1, 3, true), 0);
 }
 
 #[test]

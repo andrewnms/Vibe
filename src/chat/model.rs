@@ -37,6 +37,26 @@ pub(crate) struct Mention {
     pub(crate) target: String,
     /// A chat's transcript.
     pub(crate) text: Option<String>,
+    /// A pasted or dropped image, written in the text as a plain `[name]`.
+    pub(crate) image: Option<Attachment>,
+}
+
+impl Mention {
+    pub(crate) fn image(image: Attachment) -> Self {
+        Self { token: format!("[{}]", image.name()), kind: Kind::File, target: image.name(), text: None, image: Some(image) }
+    }
+}
+
+/// The next pasted image's name. Numbers count up through a message, past
+/// images whose token was deleted too, so a token never means two images.
+pub(crate) fn pasted_image_name(mentions: &[Mention], ext: &str) -> String {
+    let last = mentions
+        .iter()
+        .filter(|m| m.image.is_some())
+        .filter_map(|m| m.target.strip_prefix("Pasted image ")?.split('.').next()?.parse::<usize>().ok())
+        .max()
+        .unwrap_or(0);
+    format!("Pasted image {}.{ext}", last + 1)
 }
 
 /// Text picked out of the conversation for the next message to quote.

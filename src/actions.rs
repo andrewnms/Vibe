@@ -15,7 +15,9 @@ actions!(
         CycleAppearance, ToggleHistory, ToggleTopbarIcons, Minimize, ToggleChanges, ToggleFiles, ToggleTerminal, SaveFile, Find, FindReplace, SearchWorkspace, Space,
         ToggleComment, ToggleBlockComment, IndentLines, OutdentLines, MoveLineUp, MoveLineDown, CopyLineUp, CopyLineDown,
         DeleteLines, InsertLineBelow, InsertLineAbove, SelectLine, SelectNextOccurrence, FindNext, FindPrevious,
-        NewWindow, OpenShortcuts, ToggleSwitcher, SplitRight, SplitDown, TogglePaneZoom, ClosePane, RunApp,
+        NewWindow, OpenShortcuts, ToggleSwitcher, SplitRight, SplitDown, TogglePaneZoom, ClosePane,
         NextWorkspace, PreviousWorkspace, NavigateBack, NavigateForward, ToggleInbox,
+        ToggleWorkspaceGrid, NewWorkspace, CloseWorkspace,
+        Workspace1, Workspace2, Workspace3, Workspace4, Workspace5, Workspace6, Workspace7, Workspace8, Workspace9,
     ]
 );

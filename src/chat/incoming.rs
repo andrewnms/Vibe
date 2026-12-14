@@ -28,7 +28,7 @@ impl Gx {
             }
         }
         if self.shown {
-            let usage = (self.conv.agent.id().to_string(), crate::agent_usage::reading(self.conv.agent.id(), self.remote_host.is_some()));
+            let usage = (self.conv.agent.id().to_string(), crate::agent_usage::reading(&self.conv.agent, self.remote_host.is_some()));
             if self.usage_reading.as_ref() != Some(&usage) {
                 self.usage_reading = Some(usage);
                 cx.notify();
@@ -37,7 +37,6 @@ impl Gx {
         self.tick_code_search(cx);
         self.tick_workbench(cx);
         self.tick_terminal(cx);
-        self.tick_run();
         let mut changed = self.tick_auth() | self.tick_reconnect() | self.tick_agent_connection();
         let login_due = self.tick_remote_login(cx);
         let (checkpoints_changed, checkpoint_due) = self.tick_checkpoints(cx);
@@ -128,8 +127,6 @@ impl Gx {
             for call in calls {
                 if call.cancelled.load(std::sync::atomic::Ordering::Acquire) {
                     let _ = call.reply.send(Err("This tool call was cancelled".into()));
-                } else if call.tool.starts_with("run_") {
-                    self.handle_run_call(call);
                 } else {
                     self.handle_terminal_call(call);
                 }
@@ -141,7 +138,7 @@ impl Gx {
         let visible = self.window_active && self.shown;
         // Sleep until the next thing due here; anything from another thread
         // (agent, terminal, tool calls, window activation) pokes `wake` sooner.
-        let mut next = self.workbench_next_poll().min(self.run_next_poll());
+        let mut next = self.workbench_next_poll();
         for due in self.reconnect.as_ref().map(|(at, _)| *at).into_iter().chain(login_due) {
             next = next.min(due.saturating_duration_since(now));
         }
@@ -298,7 +295,8 @@ impl Gx {
                     if let Some(p) = std::env::var("GX_PROMPT").ok().filter(|_| self.conv.turns.is_empty()) {
                         // SAFETY: single-threaded at this point; clears the hook so it fires once.
                         unsafe { std::env::remove_var("GX_PROMPT") };
-                        self.editor.set_text(&p);
+                        // After GX_ATTACH's token, which is part of the text.
+                        self.editor.insert(&p);
                         self.submit(cx);
                     }
                     match std::env::var("GX_SHOW").as_deref() {

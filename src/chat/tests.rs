@@ -115,7 +115,10 @@ mod key_tests {
         assert_eq!(action("alt-up", "Gx Code"), "gx::MoveLineUp");
         assert_eq!(action("cmd-d", "Gx Code"), "gx::SelectNextOccurrence");
         assert_eq!(action(if cfg!(target_os = "macos") { "cmd-\\" } else { "ctrl-alt-\\" }, "GxTerm"), "gx::SplitRight");
-        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-r" } else { "f5" }, "Gx"), "gx::RunApp");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-r" } else { "ctrl-shift-r" }, "Gx"), "gx::ToggleWorkspaceGrid");
+        assert_eq!(action("cmd-3", "GxTerm"), "gx::Workspace3");
+        assert_eq!(action("ctrl-r", "GxTerm"), "", "ctrl-r is the shell's history search");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-f4" }, "Gx Code"), "gx::CloseWorkspace");
     }
 
     /// A changed shortcut replaces the default one.
@@ -172,5 +175,68 @@ mod layout_tests {
             let (content, _, _) = chat_columns(pane);
             assert!(content >= 0. && content <= pane, "pane {pane}, content {content}");
         }
+    }
+}
+
+#[cfg(test)]
+mod composer_tests {
+    use super::*;
+
+    /// Picking a command or skill from the `/` menu keeps it where it was
+    /// typed, and the agent gets the text exactly as shown.
+    #[test]
+    fn slash_command_stays_where_typed() {
+        let pick = |e: &mut Editor, word: &str| {
+            let (_, range) = compose::token_at(&e.text, e.cursor()).unwrap();
+            e.insert_word(range, word);
+        };
+        let mut e = Editor::default();
+        e.insert("use the /dum");
+        pick(&mut e, "/dumbify");
+        e.insert("skill and /rev");
+        pick(&mut e, "/review");
+        assert_eq!(e.text, "use the /dumbify skill and /review ");
+
+        // Picked in the middle, it reuses the space that is already there.
+        let mut e = Editor::default();
+        e.insert("use the /dum skill");
+        e.move_to(12);
+        pick(&mut e, "/dumbify");
+        assert_eq!(e.text, "use the /dumbify skill");
+        assert_eq!(e.cursor(), 17);
+
+        let skill = Mention { token: "/dumbify".into(), kind: Kind::Skill, target: "dumbify".into(), text: Some("Be simple.".into()), image: None };
+        let (sent, extra) = Gx::expand_mentions(vec![skill], &e.text, std::path::Path::new("/w"));
+        assert_eq!(sent, "use the /dumbify skill");
+        assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Skill \"dumbify\""]);
+    }
+
+    /// A pasted image is a `[name]` token at the caret; it is sent while its
+    /// token is in the text, and numbers keep counting up.
+    #[test]
+    fn pasted_image_tokens_carry_their_images() {
+        let mut mentions: Vec<Mention> = Vec::new();
+        let paste = |e: &mut Editor, mentions: &mut Vec<Mention>| {
+            let image = std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, Vec::new()));
+            let m = Mention::image(Attachment::Image { name: pasted_image_name(mentions, "png"), image });
+            let (start, end) = e.selection_range();
+            e.insert_word(start..end, &m.token);
+            mentions.push(m);
+        };
+        let mut e = Editor::default();
+        e.insert("look at please");
+        e.move_to(7);
+        paste(&mut e, &mut mentions);
+        e.doc_end(false);
+        e.insert(" and");
+        paste(&mut e, &mut mentions);
+        assert_eq!(e.text, "look at [Pasted image 1.png] please and [Pasted image 2.png] ");
+
+        // Deleting a token leaves its image out; the next number is still new.
+        let shown = e.text.replace("[Pasted image 1.png] ", "");
+        assert_eq!(pasted_image_name(&mentions, "png"), "Pasted image 3.png");
+        let (sent, extra) = Gx::expand_mentions(mentions, &shown, std::path::Path::new("/w"));
+        assert_eq!(sent, shown);
+        assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Pasted image 2.png"]);
     }
 }

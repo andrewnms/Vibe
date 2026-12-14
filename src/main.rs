@@ -36,7 +36,6 @@ mod procinfo;
 mod pty_host;
 mod reels;
 mod registry;
-mod run;
 mod select;
 mod session;
 mod shell;

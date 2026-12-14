@@ -72,7 +72,7 @@ impl Gx {
         let _ = call.reply.send(reply);
     }
 
-    /// For the ▶ Run button: whether a command tab has exited (and how), and
+    /// Whether a command tab has exited (and how), and
     /// its last `lines` of output. None once the tab is closed.
     pub(crate) fn command_tab_state(&self, id: u64, lines: usize) -> Option<(bool, Option<i32>, String)> {
         self.term.by_id(id).map(|s| (s.exited, s.exit_code, s.text(lines)))

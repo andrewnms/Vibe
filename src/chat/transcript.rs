@@ -289,7 +289,6 @@ impl Gx {
         self.model_menu = false;
         self.mode_menu = false;
         self.access_menu = false;
-        self.run.menu = false;
         let menu = LinkMenu { url: url.to_string(), position };
         if !self.on_host(cx, |host, _| host.link_menu = Some(menu.clone())) {
             self.link_menu = Some(menu);

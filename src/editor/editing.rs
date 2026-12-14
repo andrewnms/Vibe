@@ -36,6 +36,21 @@ impl Editor {
         self.splice(range, new);
     }
 
+    /// Put `word` in place of `range` as a word of its own, right where it
+    /// is: a space goes before it if it would touch the text before, and
+    /// one after it unless a space already follows. The caret ends past that
+    /// space, ready for the next word.
+    pub fn insert_word(&mut self, range: Range<usize>, word: &str) {
+        let range = range.start.min(self.text.len())..range.end.min(self.text.len());
+        let lead = if range.start > 0 && !self.text[..range.start].ends_with([' ', '\n']) { " " } else { "" };
+        let spaced = self.text[range.end..].starts_with(' ');
+        self.select_range(range);
+        self.insert(&format!("{lead}{word}{}", if spaced { "" } else { " " }));
+        if spaced {
+            self.move_to(self.cursor() + 1);
+        }
+    }
+
     /// Replace the whole text and selection as one undoable step (a code command).
     pub fn apply(&mut self, text: String, sel: Range<usize>) {
         self.snapshot(EditKind::Other);
