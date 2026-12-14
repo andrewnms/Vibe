@@ -720,8 +720,8 @@ mod tests {
         assert!(matches!(token_at("/rev", 4), Some((Trigger::Slash, r)) if r == (0..4)));
         assert!(matches!(token_at("hi /rev", 7), Some((Trigger::Slash, r)) if r == (3..7)));
         assert!(token_at("see /usr/bin", 12).is_none());
-        let c = slash_choices(&app_actions(), "ch");
-        assert_eq!(c[0].label, "/changes");
+        let c = slash_choices(&app_actions(), "hi");
+        assert_eq!(c[0].label, "/history");
         assert!(matches!(token_at("look at @src/ma now", 15), Some((Trigger::File, r)) if r == (8..15)));
         assert!(token_at("plain words", 5).is_none());
     }
