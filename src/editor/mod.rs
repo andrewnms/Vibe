@@ -111,6 +111,20 @@ pub struct Editor {
     /// Scroll so the caret is visible on the next paint (code editor only).
     pub reveal: bool,
     layout: Option<Layout>,
+    /// Keep each `MARK…MARK` span whole: the caret steps over it and a
+    /// delete takes all of it. Only the prompt box turns this on.
+    tokens: bool,
+}
+
+/// Wraps a token in the prompt's text, one at each end, as in
+/// `MARK dumbify MARK`. It draws as nothing (a word joiner).
+pub const MARK: char = '\u{2060}';
+
+impl Editor {
+    /// The prompt box, where tokens stay whole.
+    pub fn prompt() -> Self {
+        Self { tokens: true, ..Default::default() }
+    }
 }
 
 pub enum Unit {

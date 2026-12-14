@@ -114,20 +114,17 @@ impl Kkode {
         let Some(c) = self.completion.take() else { return false };
         let Some(choice) = c.choices.get(ix.unwrap_or(c.selected)).cloned() else { return false };
         let range = c.range.start..c.range.end.min(self.editor.text.len());
+        // Commands and skills stay where they were typed, shown as a blue
+        // name; the agent gets `/name` there. A skill's instructions go along.
         match choice.kind {
-            // A command stays where it was typed, as plain text.
-            Kind::Command => self.editor.insert_word(range, choice.insert.trim_end()),
-            // A skill becomes a chip; its instructions go along when sent.
-            Kind::Skill => {
-                let name = choice.label.clone();
-                match std::fs::read_to_string(&choice.insert) {
-                    Ok(body) => {
-                        let text = format!("Instructions from {} (files it mentions are relative to that folder):\n\n{body}", choice.insert);
-                        self.insert_mention(range, &name, &name, Kind::Skill, name.trim_start_matches('/').to_string(), Some(text));
-                    }
-                    Err(e) => self.show_flash(format!("Couldn't read that skill: {e}")),
+            Kind::Command => self.insert_token(range, Mention::command(Kind::Command, choice.label.trim_start_matches('/'), None)),
+            Kind::Skill => match std::fs::read_to_string(&choice.insert) {
+                Ok(body) => {
+                    let text = format!("Instructions from {} (files it mentions are relative to that folder):\n\n{body}", choice.insert);
+                    self.insert_token(range, Mention::command(Kind::Skill, choice.label.trim_start_matches('/'), Some(text)));
                 }
-            }
+                Err(e) => self.show_flash(format!("Couldn't read that skill: {e}")),
+            },
             // kkode's own commands run now and leave the text as it was.
             Kind::Action => {
                 self.remove_token(range);
@@ -210,40 +207,37 @@ impl Kkode {
         }
     }
 
-    /// Put an image in the text at the caret as a plain `[name]` token. It
-    /// goes with the message while the token is there.
-    pub(crate) fn insert_image(&mut self, image: Attachment) {
-        let mention = Mention::image(image);
-        let (start, end) = self.editor.selection_range();
-        self.editor.insert_word(start..end, &mention.token);
-        // ponytail: same name means same image (pasted ones are numbered).
+    /// Put a skill, command or image token in place of `range`, as a word
+    /// of its own. It goes with the message while the token is there.
+    pub(crate) fn insert_token(&mut self, range: std::ops::Range<usize>, mention: Mention) {
+        self.editor.insert_word(range, &mention.token);
+        // ponytail: same token means same thing (pasted images are numbered).
         if !self.mentions.iter().any(|m| m.token == mention.token) {
             self.mentions.push(mention);
         }
+    }
+
+    /// Put an image in the text at the caret, as a token showing its name.
+    pub(crate) fn insert_image(&mut self, image: Attachment) {
+        let (start, end) = self.editor.selection_range();
+        self.insert_token(start..end, Mention::image(image));
     }
 
     /// Where each chip's token sits in the prompt, and the command at its
     /// start, as spans for the editor to draw as pills.
     pub(crate) fn prompt_chips(&self) -> Vec<editor::Chip> {
         let text = &self.editor.text;
-        let mut out: Vec<editor::Chip> = Vec::new();
         let bg: gpui::Hsla = rgba(0x4a6cf71c).into();
         let ink: gpui::Hsla = rgb(INK).into();
-        for m in &self.mentions {
+        // Skill, command and image tokens: their name in blue on a pill.
+        let mut out: Vec<editor::Chip> =
+            self.editor.tokens().into_iter().map(|range| editor::Chip { range, icon: None, bg, text: rgb(ACCENT).into() }).collect();
+        for m in self.mentions.iter().filter(|m| m.sent().is_none()) {
             for (start, _) in text.match_indices(m.token.as_str()) {
                 let end = start + m.token.len();
                 let before_ok = start == 0 || text[..start].ends_with([' ', '\n']);
                 let after_ok = end == text.len() || text[end..].starts_with([' ', '\n']);
                 if !before_ok || !after_ok || out.iter().any(|c| c.range.start < end && start < c.range.end) {
-                    continue;
-                }
-                // An image token looks like plain text but deletes as one piece.
-                if m.image.is_some() {
-                    out.push(editor::Chip { range: start..end, icon: None, bg: gpui::transparent_black(), text: ink });
-                    continue;
-                }
-                if m.kind == Kind::Skill {
-                    out.push(editor::Chip { range: start..end, icon: None, bg, text: rgb(ACCENT).into() });
                     continue;
                 }
                 let name = m.token.trim_start_matches('@');
@@ -277,8 +271,9 @@ impl Kkode {
     }
 
     /// The prompt as the agent should read it: file and chat tokens become
-    /// paths or chat titles; skill and image tokens stay as typed. Each
-    /// token still in the text brings its attachment along.
+    /// paths or chat titles, skills and commands `/name`, images `[name]`,
+    /// all where they were typed. Each token still in the text brings its
+    /// attachment along.
     pub(crate) fn expand_mentions(mentions: Vec<Mention>, text: &str, workspace: &std::path::Path) -> (String, Vec<Attachment>) {
         let mut out = text.to_string();
         let mut extra = Vec::new();
@@ -286,12 +281,15 @@ impl Kkode {
             if !out.contains(m.token.as_str()) {
                 continue;
             }
+            if let Some(sent) = m.sent() {
+                out = out.replace(m.token.as_str(), &sent);
+            }
             if let Some(image) = m.image {
                 extra.push(image);
                 continue;
             }
             match m.kind {
-                Kind::Skill => {
+                Kind::Skill | Kind::Command => {
                     if let Some(t) = m.text {
                         extra.push(Attachment::Text { name: format!("Skill \"{}\"", m.target), text: t });
                     }
@@ -325,7 +323,8 @@ impl Kkode {
                 }
             }
         }
-        (out, extra)
+        // A token whose mention is gone (undone back after sending) goes as its name.
+        (out.replace(editor::MARK, ""), extra)
     }
 
     /// Chats for the `@` menu: kkode's saved ones, then the agent's history.
@@ -435,6 +434,12 @@ impl Kkode {
         self.follow = true;
     }
 
+    /// Text cut or copied from a box. From the prompt, its tokens are
+    /// written out as they are sent, without their marks.
+    pub(crate) fn clip(&self, text: String) -> String {
+        if self.palette.is_none() && !self.side_input() { plain_prompt(&self.mentions, &text) } else { text }
+    }
+
     pub(crate) fn copy_selection(&mut self, cx: &mut Context<Self>) {
         if let Some(text) = self.selection.text() {
             self.copy_text("selection".into(), text, cx);
@@ -480,7 +485,8 @@ impl Kkode {
         let Some(text) = item.and_then(|item| item.text()) else { return };
         match compose::paths_in_text(&text) {
             Some(paths) => self.add_attachments(&paths),
-            None => self.editor.insert(&text.replace("\r\n", "\n")),
+            // A stray MARK would pair up with a token's.
+            None => self.editor.insert(&text.replace("\r\n", "\n").replace(editor::MARK, "")),
         }
     }
 

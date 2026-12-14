@@ -154,7 +154,7 @@ impl Kkode {
             minimap_hovered: false,
             minimap_hover: None,
             minimap_card_hovered: false,
-            editor: Editor::default(),
+            editor: Editor::prompt(),
             prompt_expanded: false,
             caret_on: true,
             caret_since: Instant::now(),

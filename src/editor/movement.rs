@@ -44,7 +44,7 @@ impl Editor {
     }
 
     pub fn move_to(&mut self, offset: usize) {
-        let offset = offset.min(self.text.len());
+        let offset = self.snap(offset.min(self.text.len()));
         self.sel = offset..offset;
         self.reversed = false;
         self.goal_x = None;
@@ -63,13 +63,14 @@ impl Editor {
             self.reversed = !self.reversed;
             self.sel = self.sel.end..self.sel.start;
         }
+        self.sel = self.whole(self.sel.clone());
         self.goal_x = None;
         self.at_wrap_end = false;
         self.last_kind = None;
     }
 
     pub fn select_range(&mut self, r: std::ops::Range<usize>) {
-        self.sel = r.start.min(self.text.len())..r.end.min(self.text.len());
+        self.sel = self.whole(r.start.min(self.text.len())..r.end.min(self.text.len()));
         self.reversed = false;
         self.goal_x = None;
         self.at_wrap_end = false;
@@ -90,7 +91,7 @@ impl Editor {
         let start = self.text[..offset].char_indices().rev().take_while(|(_, c)| is_word(*c)).last().map_or(offset, |(i, _)| i);
         let end = self.text[offset..].find(|c: char| !is_word(c)).map_or(self.text.len(), |i| offset + i);
         let end = if start == end { self.next_char(offset) } else { end };
-        self.sel = start..end;
+        self.sel = self.whole(start..end);
         self.reversed = false;
         self.goal_x = None;
         self.at_wrap_end = false;
@@ -188,22 +189,51 @@ impl Editor {
         }
     }
 
+    /// Each `MARK…MARK` token's span, marks included, in order.
+    pub fn tokens(&self) -> Vec<Range<usize>> {
+        if !self.tokens {
+            return Vec::new();
+        }
+        let marks: Vec<usize> = self.text.match_indices(MARK).map(|(i, _)| i).collect();
+        marks.chunks_exact(2).map(|p| p[0]..p[1] + MARK.len_utf8()).collect()
+    }
+
+    /// The token `offset` falls strictly inside, if any.
+    fn token_around(&self, offset: usize) -> Option<Range<usize>> {
+        self.tokens().into_iter().find(|t| t.start < offset && offset < t.end)
+    }
+
+    /// `r` grown to take in any token it cuts into.
+    pub(super) fn whole(&self, r: Range<usize>) -> Range<usize> {
+        let start = self.token_around(r.start).map_or(r.start, |t| t.start);
+        let end = self.token_around(r.end).map_or(r.end, |t| t.end);
+        start..end
+    }
+
+    /// `offset`, or the nearer edge of the token it falls inside.
+    fn snap(&self, offset: usize) -> usize {
+        self.token_around(offset).map_or(offset, |t| if offset - t.start <= t.end - offset { t.start } else { t.end })
+    }
+
     pub(super) fn prev_char(&self, offset: usize) -> usize {
-        self.text[..offset].char_indices().next_back().map_or(0, |(i, _)| i)
+        let at = self.text[..offset].char_indices().next_back().map_or(0, |(i, _)| i);
+        self.token_around(at).map_or(at, |t| t.start)
     }
 
     pub(super) fn next_char(&self, offset: usize) -> usize {
-        self.text[offset..].chars().next().map_or(self.text.len(), |c| offset + c.len_utf8())
+        let at = self.text[offset..].chars().next().map_or(self.text.len(), |c| offset + c.len_utf8());
+        self.token_around(at).map_or(at, |t| t.end)
     }
 
     pub(super) fn prev_word(&self, offset: usize) -> usize {
         let before = &self.text[..offset];
         let trimmed = before.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '_');
-        trimmed
+        let at = trimmed
             .char_indices()
             .rev()
             .find(|(_, c)| !c.is_alphanumeric() && *c != '_')
-            .map_or(0, |(i, c)| i + c.len_utf8())
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        self.token_around(at).map_or(at, |t| t.start)
     }
 
     pub(super) fn next_word(&self, offset: usize) -> usize {
@@ -211,6 +241,7 @@ impl Editor {
         let skip = after.len() - after.trim_start_matches(|c: char| !c.is_alphanumeric() && c != '_').len();
         let rest = &after[skip..];
         let word = rest.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(rest.len());
-        offset + skip + word
+        let at = offset + skip + word;
+        self.token_around(at).map_or(at, |t| t.end)
     }
 }

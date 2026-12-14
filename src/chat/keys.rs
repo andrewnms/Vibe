@@ -286,8 +286,8 @@ impl Kkode {
                     return;
                 }
             }
-            if let Some(text) = this.ed().selected_text() {
-                cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+            if let Some(text) = this.ed().selected_text().map(str::to_string) {
+                cx.write_to_clipboard(ClipboardItem::new_string(this.clip(text)));
             } else if this.palette.is_none() && !this.side_input() {
                 this.copy_selection(cx);
             }
@@ -302,7 +302,7 @@ impl Kkode {
                 }
             }
             if let Some(text) = this.ed().cut() {
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                cx.write_to_clipboard(ClipboardItem::new_string(this.clip(text)));
                 this.edited();
                 cx.notify();
             }

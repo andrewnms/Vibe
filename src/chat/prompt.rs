@@ -57,13 +57,14 @@ impl Kkode {
 
     /// Put an earlier prompt back in the box to change and send again.
     pub(crate) fn edit_prompt(&mut self, t: usize) {
-        let Some(text) = self.conv.turns.get(t).map(|t| t.prompt.clone()) else { return };
+        let Some(mut text) = self.conv.turns.get(t).map(|t| t.prompt.clone()) else { return };
         self.attachments.clear();
-        // Images written into the text as `[name]` go back to being tokens.
+        // Images sent in the text as `[name]` go back to being tokens.
         for a in self.conv.turns[t].attachments.clone() {
             match a {
                 Attachment::Image { .. } if text.contains(&format!("[{}]", a.name())) => {
                     let image = Mention::image(a);
+                    text = text.replace(&format!("[{}]", image.target), &image.token);
                     self.mentions.retain(|m| m.token != image.token);
                     self.mentions.push(image);
                 }

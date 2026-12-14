@@ -22,18 +22,55 @@ pub(crate) const CODE_FOLD: usize = 3_000_000;
 pub(crate) struct Mention {
     pub(crate) token: String,
     pub(crate) kind: Kind,
-    /// A file or folder's absolute path, or a chat's title.
+    /// A file or folder's absolute path, a chat's title, a skill or
+    /// command's name, or an image's name.
     pub(crate) target: String,
-    /// A chat's transcript.
+    /// A chat's transcript, or a skill's instructions.
     pub(crate) text: Option<String>,
-    /// A pasted or dropped image, written in the text as a plain `[name]`.
+    /// A pasted or dropped image.
     pub(crate) image: Option<Attachment>,
 }
 
 impl Mention {
-    pub(crate) fn image(image: Attachment) -> Self {
-        Self { token: format!("[{}]", image.name()), kind: Kind::File, target: image.name(), text: None, image: Some(image) }
+    /// A picked skill or command: it shows as its bare name, and the agent
+    /// reads it as `/name`.
+    pub(crate) fn command(kind: Kind, name: &str, text: Option<String>) -> Self {
+        Self { token: marked(name), kind, target: name.to_string(), text, image: None }
     }
+
+    /// An image: it shows as its name, and the agent reads `[name]`.
+    pub(crate) fn image(image: Attachment) -> Self {
+        Self { token: marked(&image.name()), kind: Kind::File, target: image.name(), text: None, image: Some(image) }
+    }
+
+    /// How a skill, command or image token reads in the sent text.
+    /// File and chat tokens are rewritten by `expand_mentions` instead.
+    pub(crate) fn sent(&self) -> Option<String> {
+        if !self.token.starts_with(editor::MARK) {
+            None
+        } else if self.image.is_some() {
+            Some(format!("[{}]", self.target))
+        } else {
+            Some(format!("/{}", self.target))
+        }
+    }
+}
+
+/// `name` as a token the prompt keeps whole: one MARK at each end.
+fn marked(name: &str) -> String {
+    format!("{m}{name}{m}", m = editor::MARK)
+}
+
+/// Prompt text as it reads outside the box: each skill, command and image
+/// token written out as it is sent.
+pub(crate) fn plain_prompt(mentions: &[Mention], text: &str) -> String {
+    let mut out = text.to_string();
+    for m in mentions {
+        if let Some(sent) = m.sent() {
+            out = out.replace(m.token.as_str(), &sent);
+        }
+    }
+    out.replace(editor::MARK, "")
 }
 
 /// The next pasted image's name. Numbers count up through a message, past

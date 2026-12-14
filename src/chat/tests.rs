@@ -182,61 +182,116 @@ mod layout_tests {
 mod composer_tests {
     use super::*;
 
-    /// Picking a command or skill from the `/` menu keeps it where it was
-    /// typed, and the agent gets the text exactly as shown.
-    #[test]
-    fn slash_command_stays_where_typed() {
-        let pick = |e: &mut Editor, word: &str| {
-            let (_, range) = compose::token_at(&e.text, e.cursor()).unwrap();
-            e.insert_word(range, word);
-        };
-        let mut e = Editor::default();
-        e.insert("use the /dum");
-        pick(&mut e, "/dumbify");
-        e.insert("skill and /rev");
-        pick(&mut e, "/review");
-        assert_eq!(e.text, "use the /dumbify skill and /review ");
+    use crate::editor::MARK;
 
-        // Picked in the middle, it reuses the space that is already there.
-        let mut e = Editor::default();
-        e.insert("use the /dum skill");
-        e.move_to(12);
-        pick(&mut e, "/dumbify");
-        assert_eq!(e.text, "use the /dumbify skill");
-        assert_eq!(e.cursor(), 17);
-
-        let skill = Mention { token: "/dumbify".into(), kind: Kind::Skill, target: "dumbify".into(), text: Some("Be simple.".into()), image: None };
-        let (sent, extra) = Kkode::expand_mentions(vec![skill], &e.text, std::path::Path::new("/w"));
-        assert_eq!(sent, "use the /dumbify skill");
-        assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Skill \"dumbify\""]);
+    fn image(name: &str) -> Mention {
+        let image = std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, Vec::new()));
+        Mention::image(Attachment::Image { name: name.into(), image })
     }
 
-    /// A pasted image is a `[name]` token at the caret; it is sent while its
-    /// token is in the text, and numbers keep counting up.
+    /// The prompt as drawn: marks take no room.
+    fn shown(e: &Editor) -> String {
+        e.text.replace(MARK, "")
+    }
+
+    /// Picking a command or skill from the `/` menu keeps it where it was
+    /// typed, shown as its bare name; the agent gets `/name` in that place.
+    #[test]
+    fn slash_command_stays_where_typed() {
+        let pick = |e: &mut Editor, m: &Mention| {
+            let (_, range) = compose::token_at(&e.text, e.cursor()).unwrap();
+            e.insert_word(range, &m.token);
+        };
+        let skill = Mention::command(Kind::Skill, "dumbify", Some("Be simple.".into()));
+        let review = Mention::command(Kind::Command, "review", None);
+        let mut e = Editor::prompt();
+        e.insert("use the /dum");
+        pick(&mut e, &skill);
+        e.insert("skill and /rev");
+        pick(&mut e, &review);
+        assert_eq!(shown(&e), "use the dumbify skill and review ");
+        let names: Vec<_> = e.tokens().into_iter().map(|r| e.text[r].to_string()).collect();
+        assert_eq!(names, [skill.token.clone(), review.token.clone()]);
+
+        let (sent, extra) = Kkode::expand_mentions(vec![skill.clone(), review], &e.text, std::path::Path::new("/w"));
+        assert_eq!(sent, "use the /dumbify skill and /review ");
+        assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Skill \"dumbify\""]);
+
+        // Picked in the middle, it reuses the space that is already there.
+        let mut e = Editor::prompt();
+        e.insert("use the /dum skill");
+        e.move_to(12);
+        pick(&mut e, &skill);
+        assert_eq!(shown(&e), "use the dumbify skill");
+        assert_eq!(e.cursor(), 8 + skill.token.len() + 1);
+
+        // `/foo` typed by hand stays plain text and goes as typed, even when
+        // a picked skill of that name is around.
+        let mut e = Editor::prompt();
+        e.insert("try /foo and /dumbify");
+        assert!(e.tokens().is_empty());
+        let (sent, extra) = Kkode::expand_mentions(vec![skill], &e.text, std::path::Path::new("/w"));
+        assert_eq!(sent, "try /foo and /dumbify");
+        assert!(extra.is_empty());
+    }
+
+    /// A pasted image is a token at the caret showing its name; it is sent
+    /// as `[name]` with its image while the token is there, and numbers keep
+    /// counting up.
     #[test]
     fn pasted_image_tokens_carry_their_images() {
         let mut mentions: Vec<Mention> = Vec::new();
         let paste = |e: &mut Editor, mentions: &mut Vec<Mention>| {
-            let image = std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, Vec::new()));
-            let m = Mention::image(Attachment::Image { name: pasted_image_name(mentions, "png"), image });
+            let m = image(&pasted_image_name(mentions, "png"));
             let (start, end) = e.selection_range();
             e.insert_word(start..end, &m.token);
             mentions.push(m);
         };
-        let mut e = Editor::default();
+        let mut e = Editor::prompt();
         e.insert("look at please");
         e.move_to(7);
         paste(&mut e, &mut mentions);
         e.doc_end(false);
         e.insert(" and");
         paste(&mut e, &mut mentions);
-        assert_eq!(e.text, "look at [Pasted image 1.png] please and [Pasted image 2.png] ");
+        assert_eq!(shown(&e), "look at Pasted image 1.png please and Pasted image 2.png ");
 
-        // Deleting a token leaves its image out; the next number is still new.
-        let shown = e.text.replace("[Pasted image 1.png] ", "");
+        // One backspace after a token removes it, and its image with it.
+        let first = e.tokens()[0].clone();
+        e.move_to(first.end);
+        e.backspace(Unit::Char);
+        assert_eq!(shown(&e), "look at  please and Pasted image 2.png ");
         assert_eq!(pasted_image_name(&mentions, "png"), "Pasted image 3.png");
-        let (sent, extra) = Kkode::expand_mentions(mentions, &shown, std::path::Path::new("/w"));
-        assert_eq!(sent, shown);
+        let (sent, extra) = Kkode::expand_mentions(mentions.clone(), &e.text, std::path::Path::new("/w"));
+        assert_eq!(sent, "look at  please and [Pasted image 2.png] ");
         assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Pasted image 2.png"]);
+
+        // Undo brings back the token and its image.
+        e.undo();
+        let (sent, extra) = Kkode::expand_mentions(mentions, &e.text, std::path::Path::new("/w"));
+        assert_eq!(sent, "look at [Pasted image 1.png] please and [Pasted image 2.png] ");
+        assert_eq!(extra.len(), 2);
+    }
+
+    /// Skills and images sit in the user's words in order, and go to the
+    /// agent in that order; copying the prompt writes them out the same way.
+    #[test]
+    fn sent_text_keeps_word_order() {
+        let skill = Mention::command(Kind::Skill, "dumbify", Some("Be simple.".into()));
+        let pasted = image("Pasted image 1.png");
+        let mut e = Editor::prompt();
+        e.insert("hello so lets use /dumb");
+        let (_, range) = compose::token_at(&e.text, e.cursor()).unwrap();
+        e.insert_word(range, &skill.token);
+        e.insert("and ");
+        let (start, end) = e.selection_range();
+        e.insert_word(start..end, &pasted.token);
+        assert_eq!(shown(&e), "hello so lets use dumbify and Pasted image 1.png ");
+
+        let mentions = vec![skill, pasted];
+        assert_eq!(plain_prompt(&mentions, &e.text), "hello so lets use /dumbify and [Pasted image 1.png] ");
+        let (sent, extra) = Kkode::expand_mentions(mentions, e.text.trim(), std::path::Path::new("/w"));
+        assert_eq!(sent, "hello so lets use /dumbify and [Pasted image 1.png]");
+        assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Skill \"dumbify\"", "Pasted image 1.png"]);
     }
 }

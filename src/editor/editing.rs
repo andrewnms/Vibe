@@ -73,7 +73,7 @@ impl Editor {
                     if edge == c { self.prev_char(c) } else { edge }
                 }
             };
-            self.sel = start..c;
+            self.sel = self.whole(start..c);
         }
         if self.sel.is_empty() {
             return;
@@ -90,7 +90,7 @@ impl Editor {
                 Unit::Word => self.next_word(c),
                 Unit::Line => self.visual_line_edge(true).max(self.next_char(c).min(self.text.len())),
             };
-            self.sel = c..end;
+            self.sel = self.whole(c..end);
         }
         if self.sel.is_empty() {
             return;

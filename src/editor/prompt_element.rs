@@ -161,8 +161,9 @@ impl<V: EditorHost> gpui::Element for PromptElement<V> {
                 let offset = start + line.runs()[boundary.run_ix].glyphs[boundary.glyph_ix].index;
                 if let Some(chip) = self.chips.iter().find(|chip| chip.range.start < offset && offset < chip.range.end) {
                     let local = chip.range.start.saturating_sub(start);
+                    // A token's leading MARK has no glyph; wrap at the first one after it.
                     if let Some((run_ix, glyph_ix)) = line.runs().iter().enumerate().find_map(|(ri, run)| {
-                        run.glyphs.iter().position(|glyph| glyph.index == local).map(|gi| (ri, gi))
+                        run.glyphs.iter().position(|glyph| glyph.index >= local).map(|gi| (ri, gi))
                     }) {
                         boundary.run_ix = run_ix;
                         boundary.glyph_ix = glyph_ix;
