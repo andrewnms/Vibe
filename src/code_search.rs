@@ -93,7 +93,6 @@ impl Results {
 
 pub fn search(
     root: &Path,
-    host: Option<&crate::remote::Host>,
     query: &str,
     regex: bool,
     case: bool,
@@ -114,10 +113,7 @@ pub fn search(
         .case_insensitive(!case)
         .build()
         .map_err(|error| error.to_string())?;
-    match host {
-        Some(host) => search_remote(root, host, query, regex, case, cancelled),
-        None => search_local(root, &compiled, cancelled),
-    }
+    search_local(root, &compiled, cancelled)
 }
 
 fn paths(root: &Path) -> Vec<String> {
@@ -199,85 +195,6 @@ fn search_local(root: &Path, pattern: &Regex, cancelled: &AtomicBool) -> Result<
     Ok(results)
 }
 
-fn search_remote(
-    root: &Path,
-    host: &crate::remote::Host,
-    query: &str,
-    regex: bool,
-    case: bool,
-    cancelled: &AtomicBool,
-) -> Result<Results, String> {
-    use crate::platform::quote_posix;
-    let mut args = vec![
-        "rg".to_string(),
-        "--no-config".into(),
-        "--json".into(),
-        format!("--max-filesize={MAX_FILE_BYTES}"),
-    ];
-    if !regex {
-        args.push("--fixed-strings".into());
-    }
-    if !case {
-        args.push("--ignore-case".into());
-    }
-    for dir in SKIP_DIRS {
-        args.extend(["--glob".into(), quote_posix(&format!("!**/{dir}/**"))]);
-    }
-    args.extend(["--".into(), quote_posix(query), ".".into()]);
-    // Bound the SSH response without collecting rg's per-file metadata.
-    let script = format!(
-        r#"
-        command -v rg >/dev/null 2>&1 || {{ echo 'Install ripgrep on the remote host to search its files.' >&2; exit 127; }}
-        ({rg}; status=$?; if [ "$status" -gt 1 ]; then printf '%s\n' 'gx-error'; fi) |
-        awk '/^\{{"type":"match",/ {{
-            bytes += length($0)
-            if (++count > {limit} || bytes > 2000000) {{ print "gx-limited"; exit }}
-            print
-        }} /^gx-error$/ {{ print }}'
-    "#,
-        rg = args.join(" "),
-        limit = RESULT_LIMIT
-    );
-    let script = crate::remote::in_folder(root, &script);
-    let result = host.output_within(&script, None, std::time::Duration::from_secs(120), Some(cancelled))?;
-    let mut results = Results::default();
-    for line in String::from_utf8_lossy(&result).lines() {
-        match line {
-            "gx-error" => return Err("Ripgrep couldn't search the remote workspace.".into()),
-            "gx-limited" => {
-                results.limited = true;
-                break;
-            }
-            _ => {}
-        }
-        let Ok(json) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        let data = &json["data"];
-        let found = &data["submatches"][0];
-        let (Some(path), Some(text), Some(row), Some(start), Some(end)) = (
-            data["path"]["text"].as_str(),
-            data["lines"]["text"].as_str(),
-            data["line_number"].as_u64(),
-            found["start"].as_u64(),
-            found["end"].as_u64(),
-        ) else {
-            continue;
-        };
-        let (start, end) = (start as usize, end as usize);
-        if let Some(path) = path.strip_prefix("./")
-            && path.split('/').all(|part| !matches!(part, "" | "." | ".."))
-            && start <= end
-            && text.is_char_boundary(start)
-            && text.is_char_boundary(end)
-            && !results.push(Hit::new(path, row as usize, text, start..end))
-        {
-            break;
-        }
-    }
-    Ok(results)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,13 +211,13 @@ mod tests {
         fs::write(root.join("node_modules/vendor.js"), "render(a+b)").unwrap();
         let cancelled = AtomicBool::new(false);
 
-        let literal = search(&root, None, "a+b", false, true, &cancelled).unwrap();
+        let literal = search(&root, "a+b", false, true, &cancelled).unwrap();
         assert_eq!(literal.hits.len(), 1);
         let hit = &literal.hits[0];
         assert_eq!(hit.line, 2);
         assert_eq!(&contents[hit.selection(contents)], "a+b");
 
-        let regex = search(&root, None, r"render\(", true, false, &cancelled).unwrap();
+        let regex = search(&root, r"render\(", true, false, &cancelled).unwrap();
         assert_eq!(regex.hits.len(), 2);
         fs::remove_dir_all(root).unwrap();
     }

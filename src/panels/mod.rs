@@ -5,7 +5,6 @@ mod conversations;
 mod menus;
 mod palette;
 mod palette_view;
-mod remote_picker;
 mod settings;
 mod settings_view;
 mod widgets;
@@ -21,7 +20,6 @@ use crate::{
     compose,
     mcp,
     editor::PromptElement,
-    remote,
     theme::{self, px, rgb, rgba, Appearance},
     chat::{Gx, Item, Pending, Status},
     app_state::save_state,
@@ -46,9 +44,6 @@ pub enum PaletteMode {
     CodeSearch,
     FileName(crate::workbench::FileNameEdit),
     Rename { id: String },
-    RemoteHosts,
-    RemoteEdit { index: Option<usize> },
-    RemoteFolder { host: remote::Host },
 }
 
 #[derive(Default)]
@@ -62,30 +57,6 @@ pub struct CodeSearch {
     results: crate::code_search::Results,
     error: Option<String>,
     scroll: ScrollHandle,
-}
-
-#[derive(Default)]
-pub struct RemotePicker {
-    hosts: Vec<remote::Host>,
-    select_machine: bool,
-    resolving_folder: bool,
-    folder_request: u64,
-    peers: Vec<remote::Peer>,
-    discovering: bool,
-    discovery_error: Option<String>,
-    profile_error: Option<String>,
-    message: Option<String>,
-    /// A folder waiting on a sign-in in an SSH terminal: retried quietly
-    /// until the terminal's connection lets background commands through.
-    login: Option<PendingLogin>,
-}
-
-struct PendingLogin {
-    host: remote::Host,
-    path: std::path::PathBuf,
-    until: Instant,
-    next: Instant,
-    checking: bool,
 }
 
 #[derive(Clone)]
@@ -113,11 +84,6 @@ enum Act {
     FindInFile { replace: bool },
     Changes,
     Files,
-    RemoteHosts,
-    ConnectHost(usize),
-    RemoteShell(remote::Host),
-    AddHost(String),
-    RefreshTailnet,
 }
 
 struct Entry {

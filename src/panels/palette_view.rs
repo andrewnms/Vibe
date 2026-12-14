@@ -6,13 +6,9 @@ impl Gx {
     pub fn render_palette(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(p) = &self.palette else { return div().into_any_element() };
         let renaming = matches!(p.mode, PaletteMode::Rename { .. });
-        let remote_hosts = matches!(p.mode, PaletteMode::RemoteHosts);
         let code_search = matches!(p.mode, PaletteMode::CodeSearch);
         let placeholder = match p.mode {
             PaletteMode::Rename { .. } => "Name this conversation",
-            PaletteMode::RemoteHosts => "Search remote hosts",
-            PaletteMode::RemoteEdit { .. } => "user@host[:port] [local:remote]",
-            PaletteMode::RemoteFolder { .. } => "Remote folder path, e.g. ~/projects/my-app",
             PaletteMode::Search => "Search files, conversations, and commands",
             PaletteMode::FileSearch => "Search workspace files by name or path",
             PaletteMode::CodeSearch => "Search code in this workspace",
@@ -89,54 +85,6 @@ impl Gx {
                     .text_color(rgb(FAINT))
                     .child("Enter to save  ·  esc to cancel  ·  names stay on this Mac"),
             );
-        } else if let PaletteMode::RemoteFolder { host } = &p.mode {
-            let machine = host.clone();
-            card = card.child(div().px(px(20.)).pb_3().flex().items_center().justify_between()
-                .text_size(px(11.5)).text_color(rgb(MUTED))
-                .child(host.target())
-                .when(!self.remote.resolving_folder, |row| row.child(div().flex().gap_2()
-                    .child(menu_row("remote-verify".into(), false).px_2().child("SSH terminal")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            match this.connect_remote(machine.shell_only()) {
-                                Ok(()) => this.palette = None,
-                                Err(error) => this.remote.message = Some(error),
-                            }
-                            cx.notify();
-                        })))
-                    .child(menu_row("remote-open".into(), false).px_2().child("Open folder")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.run_palette(None, window, cx);
-                            cx.notify();
-                        })))))
-                .when(self.remote.resolving_folder, |row| row.child("Connecting…")));
-        } else if let PaletteMode::RemoteEdit { index } = p.mode {
-            let save = if index.is_some() { "Save changes" } else if self.remote.select_machine { "Save host" } else { "Save and connect" };
-            card = card.child(
-                div().px(px(20.)).pb_3().flex().flex_col().gap_2().text_size(px(11.5)).text_color(rgb(MUTED))
-                    .child("Enter a hostname, IP, or SSH config alias. Add optional port pairs separated by spaces.")
-                    .child("For example, dev@buildbox 4000:3000 opens remote port 3000 at localhost:4000.")
-                    .child(div().flex().items_center().gap_2()
-                        .child(menu_row("remote-save".into(), false).px_2().child(save)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.run_palette(None, window, cx);
-                                cx.notify();
-                            })))
-                        .child(menu_row("remote-back".into(), false).px_2().child("Back")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.remote.message = None;
-                                this.open_palette(PaletteMode::RemoteHosts, "");
-                                cx.notify();
-                            })))
-                        .when(index.is_some(), |d| d.child(
-                            menu_row("remote-remove".into(), false).px_2().text_color(rgb(DANGER)).child("Remove host")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Err(error) = this.update_remote_host(index, true, cx) {
-                                        this.remote.message = Some(error);
-                                    }
-                                    cx.notify();
-                                })),
-                        ))),
-            );
         } else {
             let entries = self.filtered();
             let mut list = div()
@@ -181,19 +129,6 @@ impl Gx {
                         .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(e.label.clone()))
                         .child(div().max_w(px(230.)).min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
                             .text_size(px(11.5)).text_color(rgb(FAINT)).child(e.detail.clone()))
-                        .children(match e.act {
-                            Act::ConnectHost(index) if e.group == "Saved hosts" => Some(
-                                menu_row(ElementId::NamedInteger("remote-edit".into(), index as u64), false)
-                                    .px_2().flex_none().text_size(px(11.)).child("Edit")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        let input = this.remote.hosts[index].profile();
-                                        this.edit_remote_host(Some(index), &input);
-                                        cx.stop_propagation();
-                                        cx.notify();
-                                    })),
-                            ),
-                            _ => None,
-                        })
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.run_palette_action(action.clone(), window, cx);
                             cx.notify();
@@ -201,15 +136,6 @@ impl Gx {
                 ));
             }
             card = card.child(list);
-        }
-        if remote_hosts || matches!(p.mode, PaletteMode::RemoteEdit { .. } | PaletteMode::RemoteFolder { .. }) {
-            let issue = self.remote.message.as_ref().or(self.remote.profile_error.as_ref());
-            let note = if remote_hosts { self.remote.discovery_error.as_ref() } else { None };
-            for (message, color) in [(issue, DANGER), (note, MUTED)] {
-                if let Some(message) = message {
-                    card = card.child(div().px(px(20.)).pb_3().text_size(px(11.5)).text_color(rgb(color)).child(message.clone()));
-                }
-            }
         }
         self.overlay(fade_in(card, "palette-in".into()).into_any_element(), Some(110.))
     }

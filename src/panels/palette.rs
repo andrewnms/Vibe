@@ -111,16 +111,16 @@ impl Gx {
         search.job = Some(cancelled.clone());
         let generation = search.generation;
         let (query, regex, case) = (search.query.clone(), search.regex, search.case);
-        let (root, host) = (self.workspace.clone(), self.remote_host.clone());
+        let root = self.workspace.clone();
         cx.spawn(async move |this, cx| {
-            let (path, remote) = (root.clone(), host.clone());
+            let path = root.clone();
             let result = cx.background_executor().spawn(async move {
-                crate::code_search::search(&path, remote.as_ref(), &query, regex, case, &cancelled)
+                crate::code_search::search(&path, &query, regex, case, &cancelled)
             }).await;
             let _ = this.update(cx, |this, cx| {
                 this.code_search.job = None;
                 if this.code_search_open() && this.code_search.generation == generation
-                    && this.workspace == root && this.remote_host == host
+                    && this.workspace == root
                 {
                     match result {
                         Ok(results) => this.code_search.results = results,
@@ -136,8 +136,7 @@ impl Gx {
 impl Gx {
     pub(super) fn entries(&self) -> Vec<Entry> {
         match self.palette.as_ref().map(|p| &p.mode) {
-            Some(PaletteMode::RemoteHosts) => return self.remote_entries(),
-            Some(PaletteMode::FileSearch | PaletteMode::RemoteEdit { .. } | PaletteMode::RemoteFolder { .. }) => return Vec::new(),
+            Some(PaletteMode::FileSearch) => return Vec::new(),
             _ => {}
         }
         let mut out = Vec::new();
@@ -155,10 +154,6 @@ impl Gx {
         cmd("Changes", &crate::keymap::hint("ToggleChanges"), Act::Changes);
         cmd("Files", &crate::keymap::hint("ToggleFiles"), Act::Files);
         cmd("Search workspace…", &crate::keymap::hint("SearchWorkspace"), Act::SearchWorkspace);
-        cmd("Remote Hosts…", "SSH & Tailscale", Act::RemoteHosts);
-        if let Some(host) = self.active_remote_shell() {
-            cmd(&format!("New SSH shell on {}", host.target()), "Terminal", Act::RemoteShell(host));
-        }
         if !self.conv.turns.is_empty() {
             cmd("Export conversation as Markdown…", &crate::keymap::hint("ExportConversation"), Act::Export);
         }
@@ -226,13 +221,11 @@ impl Gx {
                     return Some((rank, i, e));
                 }
                 let hay = e.label.to_lowercase();
-                let detail_matches = matches!(self.palette.as_ref().map(|p| &p.mode), Some(PaletteMode::RemoteHosts))
-                    && e.detail.to_lowercase().contains(&q);
                 let score = if hay.trim_end_matches('…') == q {
                     -2
                 } else if e.group == "Editor" && hay.starts_with(&q) {
                     -1
-                } else if hay.contains(&q) || detail_matches {
+                } else if hay.contains(&q) {
                     0
                 } else {
                     compose::fuzzy(&hay, &q)? + 100
@@ -295,16 +288,6 @@ impl Gx {
             self.rename(&id, self.query.text.trim().to_string(), cx);
             return;
         }
-        if let PaletteMode::RemoteFolder { host } = &p.mode {
-            self.resolve_remote_folder(host.clone(), cx);
-            return;
-        }
-        if let PaletteMode::RemoteEdit { index } = p.mode {
-            if let Err(error) = self.update_remote_host(index, false, cx) {
-                self.remote.message = Some(error);
-            }
-            return;
-        }
         let entries = self.filtered();
         let Some(entry) = entries.into_iter().nth(ix.unwrap_or(p.selected)) else { return };
         self.run_palette_action(entry.act, window, cx);
@@ -346,23 +329,6 @@ impl Gx {
             Act::History => self.toggle_sidebar(),
             Act::Settings => self.open_settings(),
             Act::Agents => self.open_agent_registry(cx),
-            Act::RemoteHosts => self.open_remote_hosts(cx),
-            Act::ConnectHost(index) => {
-                if let Err(error) = self.select_remote_host(self.remote.hosts[index].clone(), cx) {
-                    self.open_palette(PaletteMode::RemoteHosts, "");
-                    self.remote.message = Some(error);
-                }
-            }
-            Act::RemoteShell(host) => {
-                if let Err(error) = self.connect_remote(host) {
-                    self.show_flash(error);
-                }
-            }
-            Act::AddHost(address) => self.edit_remote_host(None, &address),
-            Act::RefreshTailnet => {
-                self.open_palette(PaletteMode::RemoteHosts, "");
-                self.refresh_tailnet(cx);
-            }
             Act::EditMcp => self.edit_mcp(cx),
             Act::Reels => cx.emit(crate::shell::ShellEvent::OpenPane(crate::chat::PaneKind::Reels)),
             Act::Shortcuts => self.open_shortcuts(),
