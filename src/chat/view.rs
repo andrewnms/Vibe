@@ -160,7 +160,7 @@ impl Render for Kkode {
                     .size_full()
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
-                    .on_scroll_wheel(cx.listener(|this, _, _, _| this.follow = false))
+                    .on_scroll_wheel(cx.listener(Self::on_page_scroll))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::on_page_mouse_down))
                     // Moving between turns swings the new one in.
                     .child(div().flex().justify_center().min_w_0().pt(px(top_pad)).pb(px(if canvas { 64. } else { 140. })).child(swing_in(

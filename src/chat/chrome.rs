@@ -2,6 +2,60 @@
 
 use super::*;
 
+/// Points pushed past the top or bottom of a turn that move to the turn
+/// before or after it.
+const PUSH: f32 = 100.;
+/// A gap between scroll events this long starts the push again.
+const PAUSE: Duration = Duration::from_millis(300);
+
+/// Scrolling on past either end of a turn, toward the turn beside it. Only
+/// fingers on the trackpad and mouse wheels push: never the glide after the
+/// fingers lift. A gesture moves at most one turn.
+#[derive(Default)]
+pub(crate) struct Overscroll {
+    /// Points past the end so far: up is positive.
+    pushed: f32,
+    last: Option<Instant>,
+    /// This gesture has moved a turn, or its fingers lifted: nothing counts
+    /// until the next one, or a pause.
+    done: bool,
+}
+
+impl Overscroll {
+    /// One scroll event. `phase`: the trackpad's, None for a mouse wheel.
+    /// `dy`: how far it scrolls, up positive. `y`: the page's offset after
+    /// it, before gpui clamps it (0 at the top, `-max` at the bottom).
+    /// Some(-1) for the turn before, Some(1) for the one after.
+    pub(crate) fn feed(&mut self, phase: Option<swipe::Phase>, dy: f32, y: f32, max: f32, now: Instant) -> Option<isize> {
+        use swipe::Phase;
+        let paused = self.last.is_none_or(|t| now.duration_since(t) >= PAUSE);
+        self.last = Some(now);
+        if paused || phase == Some(Phase::Began) {
+            self.pushed = 0.;
+            self.done = false;
+        }
+        if matches!(phase, Some(Phase::Ended | Phase::Cancelled | Phase::Momentum)) {
+            self.done = true;
+        }
+        if self.done || dy == 0. {
+            return None;
+        }
+        // Only the part of this event past the end: earlier events this frame
+        // may have taken the offset past it already.
+        let past = if dy > 0. { y.clamp(0., dy) } else { (y + max).clamp(dy, 0.) };
+        // Within the page, or turned round: start again.
+        if past == 0. || past.signum() != self.pushed.signum() {
+            self.pushed = 0.;
+        }
+        self.pushed += past;
+        if self.pushed.abs() < PUSH {
+            return None;
+        }
+        self.done = true;
+        Some(if self.pushed > 0. { -1 } else { 1 })
+    }
+}
+
 impl Kkode {
     // ---------- rendering: chrome ----------
 
@@ -10,6 +64,28 @@ impl Kkode {
         self.follow = i + 1 == self.conv.turns.len();
         self.selection.clear();
         self.scroll.set_offset(point(px(0.), px(0.)));
+    }
+
+    /// The page's scroll wheel. Pushing on past the top of a turn goes to
+    /// the one before, landing at its bottom; past the bottom, to the top of
+    /// the one after. As clicking its dash on the rail would.
+    pub(crate) fn on_page_scroll(&mut self, ev: &gpui::ScrollWheelEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow = false;
+        let n = self.conv.turns.len();
+        // A menu over the page scrolls the page too.
+        if n < 2 || self.conv.replaying || self.selection.dragging || self.editor.selecting || self.completion.is_some() || self.model_menu {
+            return;
+        }
+        let dy = f32::from(ev.delta.pixel_delta(window.line_height()).y);
+        // gpui's own listener on the page ran first: the offset includes this event.
+        let (y, max) = (f32::from(self.scroll.offset().y), f32::from(self.scroll.max_offset().height));
+        let Some(step) = self.overscroll.feed(swipe::phase(), dy, y, max, Instant::now()) else { return };
+        let Some(to) = self.active.min(n - 1).checked_add_signed(step).filter(|&i| i < n) else { return };
+        self.goto_turn(to);
+        if step < 0 {
+            self.scroll.scroll_to_bottom();
+        }
+        cx.notify();
     }
 
     /// Left rail: one short dash per turn. On hover the dashes swell like a
@@ -502,5 +578,99 @@ impl Kkode {
                     }),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use swipe::Phase::*;
+
+    /// How far the page scrolls.
+    const MAX: f32 = 500.;
+
+    /// `ms` milliseconds into the test.
+    fn at(ms: u64) -> Instant {
+        thread_local!(static START: Instant = Instant::now());
+        START.with(|s| *s) + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn a_long_push_past_either_end_moves_one_turn() {
+        // A mouse wheel at the top: the event has taken the offset `dy` past 0.
+        let mut o = Overscroll::default();
+        for ms in [0, 20, 40] {
+            assert_eq!(o.feed(None, 30., 30., MAX, at(ms)), None);
+        }
+        assert_eq!(o.feed(None, 30., 30., MAX, at(60)), Some(-1));
+        // Spinning on doesn't move another turn, until a pause.
+        assert_eq!(o.feed(None, 30., 30., MAX, at(80)), None);
+        for ms in [400, 420, 440] {
+            assert_eq!(o.feed(None, 30., 30., MAX, at(ms)), None);
+        }
+        assert_eq!(o.feed(None, 30., 30., MAX, at(460)), Some(-1));
+
+        // Fingers at the bottom: one turn per gesture, the next counts afresh.
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(Some(Began), -60., -MAX - 60., MAX, at(0)), None);
+        assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(10)), Some(1));
+        assert_eq!(o.feed(Some(Changed), -200., -MAX - 200., MAX, at(20)), None);
+        assert_eq!(o.feed(Some(Began), -60., -MAX - 60., MAX, at(100)), None);
+        assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(110)), Some(1));
+    }
+
+    #[test]
+    fn only_the_part_past_the_end_counts() {
+        let mut o = Overscroll::default();
+        // Within the page.
+        assert_eq!(o.feed(None, 150., -200. + 150., MAX, at(0)), None);
+        // From 50 below the top, 120 up: 70 past it.
+        assert_eq!(o.feed(None, 120., -50. + 120., MAX, at(10)), None);
+        assert_eq!(o.feed(None, 20., 90., MAX, at(20)), None);
+        assert_eq!(o.feed(None, 20., 110., MAX, at(30)), Some(-1));
+        // A turn that fits is at both ends.
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(None, -120., -120., 0., at(0)), Some(1));
+    }
+
+    #[test]
+    fn scrolling_back_starts_again() {
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(Some(Began), 60., 60., MAX, at(0)), None);
+        // Back down into the page, then up past the top again.
+        assert_eq!(o.feed(Some(Changed), -10., -10., MAX, at(10)), None);
+        assert_eq!(o.feed(Some(Changed), 60., 50., MAX, at(20)), None);
+        assert_eq!(o.feed(Some(Changed), 40., 40., MAX, at(30)), None);
+        assert_eq!(o.feed(Some(Changed), 20., 20., MAX, at(40)), Some(-1));
+        // A turn that fits: down past its bottom right after up past its top.
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(None, 80., 80., 0., at(0)), None);
+        assert_eq!(o.feed(None, -80., -80., 0., at(10)), None);
+        assert_eq!(o.feed(None, -30., -30., 0., at(20)), Some(1));
+    }
+
+    #[test]
+    fn a_pause_starts_again() {
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(Some(Began), 60., 60., MAX, at(0)), None);
+        assert_eq!(o.feed(Some(Changed), 60., 60., MAX, at(300)), None);
+        assert_eq!(o.feed(Some(Changed), 60., 60., MAX, at(310)), Some(-1));
+    }
+
+    #[test]
+    fn the_glide_after_the_fingers_lift_never_counts() {
+        let mut o = Overscroll::default();
+        // The flick that reached the top, then its glide, then another.
+        assert_eq!(o.feed(Some(Began), 40., -100., MAX, at(0)), None);
+        assert_eq!(o.feed(Some(Changed), 80., 60., MAX, at(10)), None);
+        assert_eq!(o.feed(Some(Ended), 0., 0., MAX, at(20)), None);
+        for ms in (30..400).step_by(16) {
+            assert_eq!(o.feed(Some(Momentum), 50., 50., MAX, at(ms)), None);
+        }
+        // Even after a pause.
+        assert_eq!(o.feed(Some(Momentum), 150., 150., MAX, at(1000)), None);
+        // Fingers down again: they count.
+        assert_eq!(o.feed(Some(Began), 50., 50., MAX, at(1100)), None);
+        assert_eq!(o.feed(Some(Changed), 50., 50., MAX, at(1110)), Some(-1));
     }
 }

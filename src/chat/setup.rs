@@ -166,6 +166,7 @@ impl Kkode {
             copied: None,
             follow: true,
             scroll: ScrollHandle::new(),
+            overscroll: Default::default(),
             focus,
             _ticker: ticker,
             pulse: 1.,

@@ -294,6 +294,8 @@ pub(crate) struct Kkode {
     pub(crate) copied: Option<(String, Instant)>,
     pub(crate) follow: bool,
     pub(crate) scroll: ScrollHandle,
+    /// Scrolling on past a turn's end, toward the next (see `on_page_scroll`).
+    pub(crate) overscroll: chrome::Overscroll,
     pub(crate) focus: FocusHandle,
     pub(crate) _ticker: Task<()>,
     /// The working dot's opacity, stepped by `tick`.
