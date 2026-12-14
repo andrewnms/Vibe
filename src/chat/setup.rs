@@ -109,7 +109,6 @@ impl Gx {
             editor_settings: *cx.global::<workbench::EditorSettings>(),
             code_search: panels::CodeSearch::default(),
             shortcuts: false,
-            onboarding: None,
             recording: None,
             shortcut_note: None,
             confirm_delete: None,

@@ -4,7 +4,6 @@ use super::*;
 
 impl Render for Gx {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.prepare_onboarding(window, cx);
         let system_dark = matches!(window.appearance(), gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark);
         // A change made here (typing a hex code, say) reaches the other panes.
         if self.theme_sent != (self.appearance, self.custom_theme) {
@@ -572,7 +571,6 @@ impl Render for Gx {
             .children(pane_controls)
             .children(self.render_link_menu(cx))
             .when(self.sidebar, |d| d.child(self.render_sidebar(cx)))
-            .children(self.render_onboarding(cx))
             .when(self.palette.is_some(), |d| d.child(self.render_palette(cx)))
             .when(self.settings, |d| d.child(self.render_settings(cx)))
             .when(self.shortcuts, |d| d.child(self.render_shortcuts(cx)))

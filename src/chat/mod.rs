@@ -212,8 +212,6 @@ pub(crate) struct Gx {
     pub(crate) code_search: panels::CodeSearch,
     /// The keyboard shortcuts window, and the command waiting for new keys.
     pub(crate) shortcuts: bool,
-    /// The first-run welcome, while it's open.
-    pub(crate) onboarding: Option<crate::onboarding::Onboarding>,
     pub(crate) recording: Option<&'static str>,
     pub(crate) shortcut_note: Option<String>,
     pub(crate) confirm_delete: Option<String>,
