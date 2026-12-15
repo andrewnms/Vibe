@@ -293,52 +293,7 @@ impl Gx {
                 }
                 list = list.child(div().mx_2().my_1p5().h(px(1.)).bg(rgba(0x0000000f)));
             }
-            list = list.child(div().px_2().pt_1().pb_1().text_size(px(10.5)).text_color(rgb(FAINT)).child("Agent"));
-            for (i, agent) in Agent::all().into_iter().enumerate() {
-                let installed = agent.installed();
-                let selected = agent.id() == self.conv.agent.id();
-                list = list.child(
-                    menu_row(ElementId::NamedInteger("agent".into(), i as u64), selected)
-                        .flex()
-                        .justify_between()
-                        .gap_4()
-                        .when(!installed, |d| d.text_color(rgb(FAINT)))
-                        .child(agent.label().to_string())
-                        .child(div().text_color(rgb(if selected { ACCENT } else { FAINT })).child(if selected {
-                            "✓"
-                        } else if installed {
-                            ""
-                        } else {
-                            "not installed"
-                        }))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.set_agent(agent.clone());
-                            cx.notify();
-                        })),
-                );
-            }
-            list = list.child(
-                menu_row("agent-browse".into(), false).text_color(rgb(MUTED)).child("Browse agents…").on_click(cx.listener(|this, _, _, cx| {
-                    this.open_agent_registry(cx);
-                    cx.notify();
-                })),
-            );
-            if !self.conv.turns.is_empty() {
-                list = list.child(div().px_2().pt_2().pb_1().text_size(px(10.5)).text_color(rgb(FAINT)).child("Continue conversation with"));
-                for (i, agent) in Agent::all().into_iter().enumerate().filter(|(_, a)| a.id() != self.conv.agent.id()) {
-                    let installed = agent.installed();
-                    list = list.child(menu_row(ElementId::NamedInteger("handoff-agent".into(), i as u64), false)
-                        .flex().justify_between().gap_4()
-                        .when(!installed, |d| d.text_color(rgb(FAINT)))
-                        .child(agent.label().to_string())
-                        .child(div().text_color(rgb(FAINT)).child(if installed { "" } else { "not installed" }))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.handoff_agent(agent.clone());
-                            cx.notify();
-                        })));
-                }
-            }
-            list = list.child(div().mx_2().my_1p5().h(px(1.)).bg(rgba(0x0000000f)));
+            list = list.child(div().px_2().pt_1().pb_1().text_size(px(10.5)).text_color(rgb(FAINT)).child("Model"));
             if self.conv.models.is_empty() {
                 list = list.child(div().px_2().py_1p5().text_color(rgb(FAINT)).child("Models load once the agent starts"));
             }
@@ -383,6 +338,52 @@ impl Gx {
                                 cx.notify();
                             })),
                     );
+                }
+            }
+            list = list.child(div().mx_2().my_1p5().h(px(1.)).bg(rgba(0x0000000f)));
+            list = list.child(div().px_2().pt_1().pb_1().text_size(px(10.5)).text_color(rgb(FAINT)).child("Agent"));
+            for (i, agent) in Agent::all().into_iter().enumerate() {
+                let installed = agent.installed();
+                let selected = agent.id() == self.conv.agent.id();
+                list = list.child(
+                    menu_row(ElementId::NamedInteger("agent".into(), i as u64), selected)
+                        .flex()
+                        .justify_between()
+                        .gap_4()
+                        .when(!installed, |d| d.text_color(rgb(FAINT)))
+                        .child(agent.label().to_string())
+                        .child(div().text_color(rgb(if selected { ACCENT } else { FAINT })).child(if selected {
+                            "✓"
+                        } else if installed {
+                            ""
+                        } else {
+                            "not installed"
+                        }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.set_agent(agent.clone());
+                            cx.notify();
+                        })),
+                );
+            }
+            list = list.child(
+                menu_row("agent-browse".into(), false).text_color(rgb(MUTED)).child("Browse agents…").on_click(cx.listener(|this, _, _, cx| {
+                    this.open_agent_registry(cx);
+                    cx.notify();
+                })),
+            );
+            if !self.conv.turns.is_empty() {
+                list = list.child(div().px_2().pt_2().pb_1().text_size(px(10.5)).text_color(rgb(FAINT)).child("Continue conversation with"));
+                for (i, agent) in Agent::all().into_iter().enumerate().filter(|(_, a)| a.id() != self.conv.agent.id()) {
+                    let installed = agent.installed();
+                    list = list.child(menu_row(ElementId::NamedInteger("handoff-agent".into(), i as u64), false)
+                        .flex().justify_between().gap_4()
+                        .when(!installed, |d| d.text_color(rgb(FAINT)))
+                        .child(agent.label().to_string())
+                        .child(div().text_color(rgb(FAINT)).child(if installed { "" } else { "not installed" }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handoff_agent(agent.clone());
+                            cx.notify();
+                        })));
                 }
             }
             col = col.child(fade_in(

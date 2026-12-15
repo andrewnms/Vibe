@@ -52,6 +52,21 @@ fn config_and_usage() {
 }
 
 #[test]
+fn a_model_without_effort_levels_drops_the_old_effort() {
+    let mut c = conversation();
+    let model = |current: &str| json!({"id": "model", "currentValue": current, "options": [{"value": "opus", "name": "Opus"}, {"value": "haiku", "name": "Haiku"}]});
+    let effort = json!({"id": "effort", "category": "thought_level", "currentValue": "xhigh", "options": [{"value": "high", "name": "High"}, {"value": "xhigh", "name": "Xhigh"}]});
+    c.read_config(&json!({"configOptions": [model("opus"), effort]}));
+    assert_eq!(c.effort.as_ref().and_then(|e| e.current_name()), Some("Xhigh"));
+    c.read_config(&json!({"configOptions": [model("haiku")]}));
+    assert_eq!(c.model.as_deref(), Some("haiku"));
+    assert!(c.effort.is_none(), "Haiku has no effort levels, so none is offered or shown");
+    // A reply without config options changes nothing.
+    c.read_config(&json!({}));
+    assert_eq!(c.model.as_deref(), Some("haiku"));
+}
+
+#[test]
 fn your_title_wins_over_the_agents() {
     let mut c = conversation();
     c.apply_update(&json!({"sessionUpdate": "session_info_update", "title": "Agent's"}), &HashMap::new());

@@ -46,6 +46,9 @@ impl Conversation {
             }
         }
         let Some(options) = result["configOptions"].as_array() else { return };
+        // The list is the agent's whole set: a model with no effort levels
+        // leaves no effort to pick.
+        self.effort = None;
         for opt in options {
             if opt["id"].as_str() == Some("mode") || opt["category"].as_str() == Some("mode") {
                 let modes: Vec<ModeOption> = opt["options"]
