@@ -434,6 +434,20 @@ impl Shell {
         cx.notify();
     }
 
+    /// Name a workspace's conversation yourself, in its chat's rename box.
+    pub(super) fn rename_workspace(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(id, window, cx);
+        if let Some(v) = self.view(id) {
+            v.gx.update(cx, |gx, cx| {
+                if let Some(session) = gx.conv.session_id.clone() {
+                    gx.start_rename(session, cx);
+                    cx.notify();
+                }
+            });
+        }
+        cx.notify();
+    }
+
     pub(super) fn choose_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Open".into()) });
         cx.spawn_in(window, async move |this, cx| {

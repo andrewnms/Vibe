@@ -48,6 +48,10 @@ const ASK_AGAIN: Duration = Duration::from_secs(60);
 struct LocalChat {
     agent: String,
     row: SessionRow,
+    /// The title is the agent's name for the chat, not gx's guess from
+    /// the first message.
+    #[serde(default)]
+    named: bool,
 }
 
 impl History {
@@ -58,6 +62,17 @@ impl History {
         history.titles = load_state("titles")
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        // Older gx saved its guess from the first message as if you had
+        // named the chat, which kept the agent's name from ever showing.
+        let guesses: Vec<String> = history
+            .titles
+            .iter()
+            .filter(|(id, title)| history.rows.iter().any(|e| &e.row.id == *id && e.row.title == **title))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in guesses {
+            history.set_title(&id, None);
+        }
         history
     }
 
@@ -94,10 +109,14 @@ impl History {
         };
         let mut seen: HashMap<(String, String), usize> = HashMap::new();
         let mut rows: Vec<SessionRow> = Vec::new();
-        for mut row in with_agent(&self.rows)
+        // Rows whose title is still gx's guess from the first message.
+        let mut guessed: Vec<bool> = Vec::new();
+        let local = self.rows.iter().map(|entry| !entry.named);
+        for (mut row, guess) in with_agent(&self.rows)
             .into_iter()
-            .chain(live.iter().cloned())
-            .chain(with_agent(&self.listed))
+            .zip(local)
+            .chain(live.iter().cloned().map(|row| (row, false)))
+            .chain(with_agent(&self.listed).into_iter().map(|row| (row, false)))
         {
             if hidden.contains(&row.id) {
                 continue;
@@ -109,6 +128,10 @@ impl History {
                     if time(&row.updated) > time(&rows[i].updated) {
                         rows[i].updated = row.updated;
                     }
+                    if guessed[i] && !self.titles.contains_key(&row.id) {
+                        rows[i].title = chat_title(&row.title);
+                        guessed[i] = false;
+                    }
                 }
                 None => {
                     seen.insert((row.agent.clone(), row.id.clone()), rows.len());
@@ -118,6 +141,7 @@ impl History {
                         .cloned()
                         .unwrap_or_else(|| chat_title(&row.title));
                     rows.push(row);
+                    guessed.push(guess);
                 }
             }
         }
@@ -137,6 +161,7 @@ impl History {
         self.listed.extend(rows.iter().map(|row| LocalChat {
             agent: agent.to_string(),
             row: row.clone(),
+            named: true,
         }));
         self.save();
     }
@@ -260,36 +285,47 @@ impl Gx {
             return;
         };
         let history = cx.global_mut::<History>();
-        let fallback = chat_title(&turn.prompt);
-        if !history.titles.contains_key(id) {
-            history.set_title(id, Some(fallback.clone()));
-        }
-        let title = history
-            .titles
-            .get(id)
-            .cloned()
-            .unwrap_or_else(|| fallback.clone());
-        self.titles.insert(id.clone(), title.clone());
-        self.conv.title = Some(title);
         let agent = self.conv.agent.id().to_string();
+        let before = history.rows.iter().position(|e| e.agent == agent && e.row.id == *id).map(|i| history.rows.remove(i));
+        // The agent's name once it gave one, else a guess from the first message.
+        let (title, named) = match before {
+            Some(entry) => (entry.row.title, entry.named),
+            None => match self.conv.title.clone().filter(|t| !is_placeholder_title(t)) {
+                Some(title) => (title, true),
+                None => (chat_title(&turn.prompt), false),
+            },
+        };
+        self.conv.title = Some(history.titles.get(id).cloned().unwrap_or_else(|| title.clone()));
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default();
         let row = SessionRow {
             agent: agent.clone(),
             id: id.clone(),
-            title: fallback,
+            title,
             cwd: self.workspace.to_string_lossy().into_owned(),
             updated: Some(timestamp.as_secs().to_string()),
         };
-        history.rows.retain(|entry| {
-            entry.agent != agent || entry.row.id != row.id
-        });
-        history.rows.insert(
-            0,
-            LocalChat { agent, row },
-        );
+        history.rows.insert(0, LocalChat { agent, row, named });
         history.save();
+    }
+
+    /// The agent named this conversation: its row in the history takes the name.
+    pub(crate) fn keep_agent_title(&mut self, title: &str, cx: &mut Context<Self>) {
+        let (Some(id), title) = (&self.conv.session_id, title.trim()) else { return };
+        if is_placeholder_title(title) {
+            return;
+        }
+        let agent = self.conv.agent.id();
+        let history = cx.global_mut::<History>();
+        if let Some(entry) = history.rows.iter_mut().find(|e| e.agent == agent && e.row.id == *id) {
+            if entry.named && entry.row.title == title {
+                return;
+            }
+            entry.row.title = title.to_string();
+            entry.named = true;
+            history.save();
+        }
     }
 
     pub(crate) fn history_rows(&self, cx: &App) -> Vec<SessionRow> {
@@ -470,6 +506,7 @@ mod tests {
             rows: vec![LocalChat {
                 agent: "codex".into(),
                 row: row("new", "/worktrees/new", "Fix tunnel sharing", "1796360400"),
+                named: false,
             }],
             ..History::default()
         };
@@ -490,6 +527,7 @@ mod tests {
         history.listed.push(LocalChat {
             agent: "claude".into(),
             row: row("other", "/repo", "Fix login", "2026-10-01T12:00:00Z"),
+            named: true,
         });
         let rows = history.rows_for(&[old.clone()], &[]);
         assert_eq!(
@@ -497,6 +535,10 @@ mod tests {
             [("codex", "new"), ("codex", "old"), ("claude", "other")]
         );
         history.listed.clear();
+
+        // The agent's own name replaces gx's guess from the first message.
+        let named = row("new", "/worktrees/new", "Tunnel sharing fix", "2026-11-02T12:00:00Z");
+        assert_eq!(history.rows_for(&[named], &[])[0].title, "Tunnel sharing fix");
 
         history.titles.insert("new".into(), "Public links".into());
         let stale = row(

@@ -27,6 +27,7 @@ impl Shell {
                     .clone()
                     .or_else(|| g.conv.turns.first().map(|t| t.prompt.clone()).filter(|p| !p.trim().is_empty()))
                     .unwrap_or_else(|| "New conversation".into());
+                let named = g.conv.session_id.is_some();
                 let group: SharedString = format!("ws-{id}").into();
                 list = list.child(
                     menu_row(ElementId::NamedInteger("workspace".into(), id), id == self.focused)
@@ -45,6 +46,27 @@ impl Shell {
                                 .child(div().flex_1().min_w_0().text_color(rgb(INK)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
                                 .child(div().flex_none().max_w(px(106.)).text_size(px(11.)).text_color(rgb(MUTED)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(folder_name(&v.path))),
                         )
+                        .when(named, |row| row.child(
+                            div()
+                                .id(ElementId::NamedInteger("workspace-rename".into(), id))
+                                .flex_none()
+                                .h(px(20.))
+                                .flex()
+                                .items_center()
+                                .rounded_md()
+                                .text_size(px(11.))
+                                .text_color(rgb(MUTED))
+                                .invisible()
+                                .w(px(0.))
+                                .overflow_hidden()
+                                .group_hover(group.clone(), |s| s.visible().w_auto().px_1p5())
+                                .hover(|s| s.bg(rgb(HOVER_BG)).text_color(rgb(INK)))
+                                .child("Rename")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.rename_workspace(id, window, cx);
+                                })),
+                        ))
                         .when(self.views.len() > 1, |row| row.child(
                             div()
                                 .id(ElementId::NamedInteger("workspace-close".into(), id))

@@ -321,7 +321,9 @@ impl Gx {
     }
 
     pub(crate) fn render_input(&self, width: f32, canvas_height: f32, fit_height: f32, cx: &mut Context<Self>) -> AnyElement {
+        let guess = self.conv.suggestion().filter(|_| self.quote.is_none() && matches!(self.conv.status, Status::Ready));
         let placeholder = match (&self.conv.status, self.quote.is_some(), self.conv.turns.is_empty()) {
+            _ if guess.is_some() => format!("{}   {}", guess.unwrap_or_default(), keymap::pretty("tab")),
             (Status::Starting, _, _) => self.starting_label(),
             (Status::Failed(_) | Status::NeedsAuth(_) | Status::NeedsFolder, _, _) => String::new(),
             _ if self.conv.running() => format!("Tell {} now · {} after this turn", self.conv.agent.label(), keymap::pretty("alt-enter")),

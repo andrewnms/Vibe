@@ -31,6 +31,7 @@ impl Gx {
         self.editor.clear();
         self.completion = None;
         self.history_pos = None;
+        self.conv.predicted = None;
         let mut attachments = std::mem::take(&mut self.attachments);
         attachments.extend(extra);
         if !text.is_empty() && self.history.last() != Some(&text) {

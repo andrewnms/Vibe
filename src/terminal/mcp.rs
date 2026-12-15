@@ -342,6 +342,11 @@ pub(crate) fn catalog() -> Vec<Value> {
                 &["path"],
             ),
         }),
+        json!({
+            "name": "rename_chat",
+            "description": "Rename this conversation. Conversations are named automatically, so use this only when the user asks for a new name. The name shows at the top of the chat and in the user's list of conversations; keep it to 2 to 6 words, like \"Fix login redirect\".",
+            "inputSchema": obj(json!({"title": {"type": "string", "description": "The new name"}}), &["title"]),
+        }),
     ]
 }
 
@@ -365,6 +370,8 @@ mod tests {
         assert!(validate_args("send_file", &json!({"caption": "no file"})).is_err());
         assert!(validate_args("send_file", &json!({"path": "a.png", "paths": "b.mov"})).is_err());
         assert!(validate_args("send_file", &json!({"path": "a.png", "paths": [1]})).is_err());
+        assert!(validate_args("rename_chat", &json!({"title": "Fix login redirect"})).is_ok());
+        assert!(validate_args("rename_chat", &json!({})).is_err());
     }
 
     #[test]

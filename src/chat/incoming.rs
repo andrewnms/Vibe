@@ -109,7 +109,7 @@ impl Gx {
                 if call.cancelled.load(std::sync::atomic::Ordering::Acquire) {
                     let _ = call.reply.send(Err("This tool call was cancelled".into()));
                 } else {
-                    self.handle_terminal_call(call);
+                    self.handle_terminal_call(call, cx);
                 }
                 changed = true;
             }
@@ -206,6 +206,9 @@ impl Gx {
                         return;
                     }
                     self.handle_update(update);
+                    if let Some(title) = update["title"].as_str().filter(|_| update["sessionUpdate"] == "session_info_update") {
+                        self.keep_agent_title(title, cx);
+                    }
                 }
             }
             (None, Some(id)) => self.handle_response(id.as_u64().unwrap_or(0), &v, cx),

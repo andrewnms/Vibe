@@ -62,6 +62,28 @@ fn your_title_wins_over_the_agents() {
 }
 
 #[test]
+fn the_agents_guess_at_your_next_message() {
+    let mut c = conversation();
+    let none = HashMap::new();
+    let guess = |text: &str| json!({"sessionUpdate": "prompt_suggestions_update", "suggestions": [{"prompt": [{"type": "text", "text": text}]}]});
+    c.apply_update(&guess(" Run the tests \n"), &none);
+    assert_eq!(c.suggestion(), Some("Run the tests"));
+
+    c.turns.push(model::Turn::new("Run the tests".into(), true));
+    assert_eq!(c.suggestion(), None, "hidden while a turn runs");
+    c.turns.last_mut().unwrap().running = false;
+
+    c.session_id = Some("other".into());
+    assert_eq!(c.suggestion(), None, "a guess stays with its own conversation");
+    c.session_id = Some("s".into());
+
+    c.apply_update(&json!({"sessionUpdate": "prompt_suggestions_update", "suggestions": []}), &none);
+    assert_eq!(c.suggestion(), None, "an empty list withdraws it");
+    c.apply_update(&guess("   "), &none);
+    assert_eq!(c.suggestion(), None);
+}
+
+#[test]
 fn interleaved_thinking_does_not_split_the_reply() {
     let mut c = conversation();
     let none = HashMap::new();

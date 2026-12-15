@@ -529,6 +529,18 @@ impl Gx {
         self.editor.set_text(&entry);
     }
 
+    /// Tab in an empty box: the agent's guess at your next message, to edit
+    /// or send.
+    pub(crate) fn take_suggestion(&mut self) {
+        if !self.editor.text.is_empty() || self.palette.is_some() || self.quote.is_some() {
+            return;
+        }
+        if let Some(guess) = self.conv.suggestion().map(str::to_string) {
+            self.editor.set_text(&guess);
+            self.touch_caret();
+        }
+    }
+
     pub(crate) fn history_down(&mut self) {
         match self.history_pos {
             Some(0) => {

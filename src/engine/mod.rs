@@ -65,6 +65,9 @@ pub struct Conversation {
     pub commands: Vec<compose::Command>,
     /// Context window use from the agent: (tokens used, window size).
     pub context: Option<(u64, u64)>,
+    /// The message the agent guesses you'll send next, and the session it
+    /// guessed it for (see `suggestion`).
+    pub predicted: Option<(String, String)>,
     /// How much the agent may do without asking (see `crate::access`).
     pub access: Access,
 
@@ -104,6 +107,7 @@ impl Conversation {
             effort: None,
             commands: Vec::new(),
             context: None,
+            predicted: None,
             access: Access::default(),
             auth_methods: Vec::new(),
             can_list_sessions: false,
@@ -137,6 +141,13 @@ impl Conversation {
     /// Whether the last turn is still going.
     pub fn running(&self) -> bool {
         self.turns.last().is_some_and(|t| t.running)
+    }
+
+    /// The agent's guess at your next message, while it still answers the
+    /// conversation in front of you and nothing is running.
+    pub fn suggestion(&self) -> Option<&str> {
+        let (session, text) = self.predicted.as_ref()?;
+        (self.session_id.as_ref() == Some(session) && !self.running()).then_some(text.as_str())
     }
 
     /// Ask the agent to stop the running turn.

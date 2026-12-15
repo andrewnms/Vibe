@@ -1,5 +1,6 @@
 //! The agent's terminal tools: running commands and reading output. Also
-//! `send_file`, which checks the files the agent shows in its reply.
+//! `send_file`, which checks the files the agent shows in its reply, and
+//! `rename_chat`.
 
 use super::*;
 
@@ -11,8 +12,8 @@ pub(super) const RUN_WAIT_MAX: u64 = 55;
 pub(super) const KEEP_FINISHED: usize = 4;
 
 impl Gx {
-    /// One `terminal_*` tool call from the agent.
-    pub fn handle_terminal_call(&mut self, call: Call) {
+    /// One tool call from the agent to gx's own MCP server.
+    pub fn handle_terminal_call(&mut self, call: Call, cx: &mut Context<Self>) {
         let args = &call.args;
         let max_lines = args.get("lines").and_then(Value::as_u64).unwrap_or(200).clamp(1, 5000) as usize;
         let reply = match call.tool.as_str() {
@@ -69,6 +70,7 @@ impl Gx {
             }
             // The reply shows the files from the call itself (see `ToolCall::sends_files`).
             "send_file" => crate::media::check_sent(args, &self.workspace),
+            "rename_chat" => self.rename_from_agent(args.get("title").and_then(Value::as_str).unwrap_or_default(), cx),
             other => Err(format!("Unknown tool: {other}")),
         };
         let _ = call.reply.send(reply);

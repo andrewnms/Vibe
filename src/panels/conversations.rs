@@ -24,6 +24,17 @@ impl Gx {
         cx.global_mut::<crate::chat::history::History>().set_title(id, self.titles.get(id).cloned());
     }
 
+    /// The agent naming this conversation (`rename_chat`).
+    pub(crate) fn rename_from_agent(&mut self, title: &str, cx: &mut Context<Self>) -> Result<String, String> {
+        let title: String = title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        let Some(id) = self.conv.session_id.clone() else { return Err("This conversation hasn't started yet.".into()) };
+        if title.is_empty() {
+            return Err("title is empty".into());
+        }
+        self.rename(&id, title.clone(), cx);
+        Ok(format!("Named this conversation \"{title}\"."))
+    }
+
     /// Delete with the agent when it supports that; otherwise just stop
     /// listing it here.
     pub fn delete_session(&mut self, agent: &str, id: String, cx: &mut Context<Self>) {

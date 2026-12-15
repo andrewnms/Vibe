@@ -183,6 +183,15 @@ impl Conversation {
                     None => turn.items.push(Item::Thought { text: text.to_string() }),
                 }
             }
+            // One predicted prompt, or an empty list when the guess is withdrawn.
+            "prompt_suggestions_update" => {
+                let text: String = u["suggestions"][0]["prompt"].as_array().into_iter().flatten().filter_map(|b| b["text"].as_str()).collect();
+                let text = text.trim();
+                self.predicted = match &self.session_id {
+                    Some(session) if !text.is_empty() && !replaying => Some((session.clone(), text.to_string())),
+                    _ => None,
+                };
+            }
             "tool_call" | "tool_call_update" => {
                 let tool_id = u["toolCallId"].as_str().unwrap_or_default().to_string();
                 let turn = self.current_turn();

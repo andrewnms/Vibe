@@ -10,7 +10,9 @@ const PAUSE: Duration = Duration::from_millis(300);
 
 /// Scrolling on past either end of a turn, toward the turn beside it. Only
 /// fingers on the trackpad and mouse wheels push: never the glide after the
-/// fingers lift. A gesture moves at most one turn.
+/// fingers lift. A gesture moves at most one turn, and only one that starts
+/// after a pause with the page already resting at that end: scrolling there
+/// from inside the page stops at the end.
 #[derive(Default)]
 pub(crate) struct Overscroll {
     /// Points past the end so far: up is positive.
@@ -19,6 +21,9 @@ pub(crate) struct Overscroll {
     /// This gesture has moved a turn, or its fingers lifted: nothing counts
     /// until the next one, or a pause.
     done: bool,
+    /// The page's offset when this gesture started after a pause; None when
+    /// it followed straight on from another.
+    rest: Option<f32>,
 }
 
 impl Overscroll {
@@ -33,6 +38,7 @@ impl Overscroll {
         if paused || phase == Some(Phase::Began) {
             self.pushed = 0.;
             self.done = false;
+            self.rest = paused.then_some(y - dy);
         }
         if matches!(phase, Some(Phase::Ended | Phase::Cancelled | Phase::Momentum)) {
             self.done = true;
@@ -46,6 +52,10 @@ impl Overscroll {
         // Within the page, or turned round: start again.
         if past == 0. || past.signum() != self.pushed.signum() {
             self.pushed = 0.;
+        }
+        // Scrolled to this end from inside the page: it stops there.
+        if !self.rest.is_some_and(|r| if dy > 0. { r >= -1. } else { r <= 1. - max }) {
+            return None;
         }
         self.pushed += past;
         if self.pushed.abs() < PUSH {
@@ -610,20 +620,23 @@ mod tests {
         }
         assert_eq!(o.feed(None, 30., 30., MAX, at(460)), Some(-1));
 
-        // Fingers at the bottom: one turn per gesture, the next counts afresh.
+        // Fingers at the bottom: one turn per gesture. Another straight after
+        // doesn't move; one after a pause counts afresh.
         let mut o = Overscroll::default();
         assert_eq!(o.feed(Some(Began), -60., -MAX - 60., MAX, at(0)), None);
         assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(10)), Some(1));
         assert_eq!(o.feed(Some(Changed), -200., -MAX - 200., MAX, at(20)), None);
         assert_eq!(o.feed(Some(Began), -60., -MAX - 60., MAX, at(100)), None);
-        assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(110)), Some(1));
+        assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(110)), None);
+        assert_eq!(o.feed(Some(Began), -60., -MAX - 60., MAX, at(500)), None);
+        assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(510)), Some(1));
     }
 
     #[test]
     fn only_the_part_past_the_end_counts() {
         let mut o = Overscroll::default();
-        // Within the page.
-        assert_eq!(o.feed(None, 150., -200. + 150., MAX, at(0)), None);
+        // From the top, 50 down into the page.
+        assert_eq!(o.feed(None, -50., -50., MAX, at(0)), None);
         // From 50 below the top, 120 up: 70 past it.
         assert_eq!(o.feed(None, 120., -50. + 120., MAX, at(10)), None);
         assert_eq!(o.feed(None, 20., 90., MAX, at(20)), None);
@@ -669,8 +682,46 @@ mod tests {
         }
         // Even after a pause.
         assert_eq!(o.feed(Some(Momentum), 150., 150., MAX, at(1000)), None);
-        // Fingers down again: they count.
-        assert_eq!(o.feed(Some(Began), 50., 50., MAX, at(1100)), None);
-        assert_eq!(o.feed(Some(Changed), 50., 50., MAX, at(1110)), Some(-1));
+        // Fingers down again after it settles: they count.
+        assert_eq!(o.feed(Some(Began), 50., 50., MAX, at(1400)), None);
+        assert_eq!(o.feed(Some(Changed), 50., 50., MAX, at(1410)), Some(-1));
+    }
+
+    #[test]
+    fn scrolling_up_from_inside_the_page_stops_at_the_top() {
+        let mut o = Overscroll::default();
+        // A wheel from 200 down: reaches the top, then spins on well past it.
+        assert_eq!(o.feed(None, 150., -50., MAX, at(0)), None);
+        for ms in (20..300).step_by(20) {
+            assert_eq!(o.feed(None, 60., 60., MAX, at(ms)), None);
+        }
+        // Fingers flick up from the middle and straight on again: still no.
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(Some(Began), 300., 100., MAX, at(0)), None);
+        assert_eq!(o.feed(Some(Changed), 200., 200., MAX, at(10)), None);
+        assert_eq!(o.feed(Some(Began), 200., 200., MAX, at(100)), None);
+        assert_eq!(o.feed(Some(Changed), 200., 200., MAX, at(110)), None);
+        // Resting at the top, then up: the turn before.
+        assert_eq!(o.feed(Some(Began), 60., 60., MAX, at(500)), None);
+        assert_eq!(o.feed(Some(Changed), 60., 60., MAX, at(510)), Some(-1));
+    }
+
+    #[test]
+    fn scrolling_down_from_inside_the_page_stops_at_the_bottom() {
+        let mut o = Overscroll::default();
+        // A wheel from 200 above the bottom: reaches it, then spins on well past it.
+        assert_eq!(o.feed(None, -150., -MAX + 50., MAX, at(0)), None);
+        for ms in (20..300).step_by(20) {
+            assert_eq!(o.feed(None, -60., -MAX - 60., MAX, at(ms)), None);
+        }
+        // Fingers flick down from the middle and straight on again: still no.
+        let mut o = Overscroll::default();
+        assert_eq!(o.feed(Some(Began), -300., -MAX - 100., MAX, at(0)), None);
+        assert_eq!(o.feed(Some(Changed), -200., -MAX - 200., MAX, at(10)), None);
+        assert_eq!(o.feed(Some(Began), -200., -MAX - 200., MAX, at(100)), None);
+        assert_eq!(o.feed(Some(Changed), -200., -MAX - 200., MAX, at(110)), None);
+        // Resting at the bottom, then down: the turn after.
+        assert_eq!(o.feed(Some(Began), -60., -MAX - 60., MAX, at(500)), None);
+        assert_eq!(o.feed(Some(Changed), -60., -MAX - 60., MAX, at(510)), Some(1));
     }
 }

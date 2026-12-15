@@ -152,8 +152,8 @@ impl Gx {
             if this.bench.editing_code && this.palette.is_none() {
                 this.code_indent();
                 this.edited();
-            } else {
-                this.accept_completion(None, cx);
+            } else if !this.accept_completion(None, cx) {
+                this.take_suggestion();
             }
             cx.notify();
         }))

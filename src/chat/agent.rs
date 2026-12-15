@@ -75,7 +75,9 @@ impl Gx {
                             "fs": {"readTextFile": false, "writeTextFile": false},
                             "terminal": false,
                             // gx can run a login command in its terminal panel.
-                            "auth": {"terminal": true}
+                            "auth": {"terminal": true},
+                            // Shows the agent's guess at your next message.
+                            "session": {"promptSuggestions": {}}
                         },
                         "clientInfo": {"name": "Vibe", "version": env!("CARGO_PKG_VERSION")}
                     }),
