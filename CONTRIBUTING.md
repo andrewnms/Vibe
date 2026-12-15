@@ -1,23 +1,23 @@
-# Contributing to kkode
+# Contributing to Vibe
 
 Thanks for helping. This guide covers how to report problems, propose changes and
 get a pull request merged.
 
 ## Before you start
 
-- **Bugs:** search the existing issues first, then open one with the bug
-  template. Include your OS, kkode version (`version` in `Cargo.toml`), the agent
-  you use, and steps to reproduce.
+- **Bugs:** search the [existing issues](https://github.com/govijr/Vibe/issues)
+  first, then open one with the bug template. Include your OS, Vibe version
+  (**About Vibe**), the agent you use, and steps to reproduce.
 - **Features and larger changes:** open an issue or discussion before you write code, so
-  we can agree on the approach. kkode aims for a clean, quiet interface, so some ideas
+  we can agree on the approach. Vibe aims for a clean, quiet interface, so some ideas
   may not fit even when they're good.
 - **Small fixes** (typos, docs, obvious bugs) can go straight to a pull request.
 
 ## Development setup
 
 ```sh
-git clone <this repository> kkode
-cd kkode
+git clone https://github.com/govijr/Vibe.git
+cd Vibe
 cargo run
 ```
 
@@ -47,7 +47,7 @@ the others, so say which platforms you tested by hand.
 
 ## UI changes
 
-kkode is a UI/UX-focused project: how it looks and feels matters as much as what it does.
+Vibe is a UI/UX-focused project: how it looks and feels matters as much as what it does.
 **Every pull request that changes the UI must include screenshots or a screen recording
 of the change.** We won't review UI pull requests that don't have them.
 
@@ -63,7 +63,7 @@ explain the *why* in the body when it isn't obvious.
 
 ## Licensing of contributions
 
-kkode is licensed under the [MIT License](LICENSE). By
+Vibe is licensed under the [MIT License](LICENSE). By
 submitting a contribution, you agree that it is licensed under the same terms and that
 you have the right to submit it.
 

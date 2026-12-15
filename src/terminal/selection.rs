@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// Adds the selected terminal text to the next message. False if nothing is selected.
     pub fn terminal_selection_to_chat(&mut self) -> bool {
         let Some(s) = self.term.tabs.get(self.term.active) else { return false };

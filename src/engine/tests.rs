@@ -86,12 +86,12 @@ fn interleaved_thinking_does_not_split_the_reply() {
     assert_eq!(c.turns[0].items.len(), 5);
 }
 
-/// A file sent with kkode's `send_file` is rebuilt from the call the agent
+/// A file sent with gx's `send_file` is rebuilt from the call the agent
 /// keeps in its history, so it shows again when the conversation reopens.
 #[test]
 fn sent_files_come_back_with_the_history() {
     let none = HashMap::new();
-    let call = json!({"sessionUpdate": "tool_call", "toolCallId": "t1", "name": "mcp__kkode-terminal__send_file", "title": "kkode-terminal: send_file",
+    let call = json!({"sessionUpdate": "tool_call", "toolCallId": "t1", "name": "mcp__gx-terminal__send_file", "title": "gx-terminal: send_file",
         "kind": "other", "status": "pending", "rawInput": {"path": "/tmp/shot.png", "paths": ["notes.md"], "caption": "Before and after"}});
     let done = json!({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
         "content": [{"type": "content", "content": {"type": "text", "text": "Shown to the user in the chat: /tmp/shot.png (1 KB)"}}]});
@@ -101,7 +101,7 @@ fn sent_files_come_back_with_the_history() {
 
     let mut live = conversation();
     live.apply_update(&call, &none);
-    assert!(sent(&live).is_empty(), "nothing shows before kkode has checked the files");
+    assert!(sent(&live).is_empty(), "nothing shows before gx has checked the files");
     live.apply_update(&done, &none);
     assert_eq!(sent(&live), ["![](</tmp/shot.png>)", "[notes.md](<notes.md>)"]);
 
@@ -115,7 +115,7 @@ fn sent_files_come_back_with_the_history() {
     assert!(tool.makes_media());
     assert_eq!(tool.caption(), Some("Before and after"));
 
-    // A call kkode turned down shows nothing.
+    // A call gx turned down shows nothing.
     let mut failed = conversation();
     failed.apply_update(&call, &none);
     failed.apply_update(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "failed"}), &none);
@@ -128,7 +128,7 @@ use super::{model::{Draft, Pending}, steer::STEER};
 use crate::acp::Incoming;
 
 /// A conversation in the middle of a turn, wired to `cat`, which hands back
-/// every message kkode writes to the agent.
+/// every message gx writes to the agent.
 fn mid_turn(can_steer: bool) -> Conversation {
     let mut c = conversation();
     c.acp = Some(Acp::spawn(std::path::Path::new("cat"), &[], &[], std::path::Path::new(".")).unwrap());
@@ -141,7 +141,7 @@ fn draft(text: &str, now: bool) -> Draft {
     Draft { session: "s".into(), text: text.into(), attachments: Vec::new(), blocks: vec![json!({"type": "text", "text": text})], now, shown_in: None }
 }
 
-/// The next `n` messages kkode sent the agent.
+/// The next `n` messages gx sent the agent.
 fn wire(c: &Conversation, n: usize) -> Vec<Value> {
     let mut out = Vec::new();
     let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -152,7 +152,7 @@ fn wire(c: &Conversation, n: usize) -> Vec<Value> {
     out
 }
 
-/// Take the steer `kkode` is waiting on, as the agent's answer would.
+/// Take the steer `gx` is waiting on, as the agent's answer would.
 fn steer_pending(c: &mut Conversation) -> Draft {
     let id = *c.pending.iter().find(|(_, p)| matches!(p, Pending::Steer(_))).expect("a steer waiting on the agent").0;
     let Some(Pending::Steer(draft)) = c.pending.remove(&id) else { unreachable!() };

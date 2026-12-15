@@ -13,7 +13,7 @@ use crate::{
     editor::{Editor, PromptElement},
     theme::{self, from_hsv, px, rgb, rgba, to_hsv, Appearance, Palette},
     app_state::save_state,
-    chat::Kkode,
+    chat::Gx,
     ui::{ACCENT, BODY, HOVER_BG, INK, MUTED},
 };
 
@@ -38,7 +38,7 @@ pub struct Picker {
     bounds: Rc<Cell<[Bounds<Pixels>; 2]>>,
 }
 
-impl Kkode {
+impl Gx {
     /// The custom theme, with a hex code still being typed shown live.
     pub fn live_custom_theme(&self) -> Palette {
         let mut p = self.custom_theme;
@@ -271,8 +271,8 @@ impl Kkode {
                     selection: rgba(0x4a6cf733).into(),
                     placeholder_color: rgb(0xc4c4c9).into(),
                     chips: Vec::new(),
-                    pick: |g: &Kkode| &g.picker.hex,
-                    pick_mut: |g: &mut Kkode| &mut g.picker.hex,
+                    pick: |g: &Gx| &g.picker.hex,
+                    pick_mut: |g: &mut Gx| &mut g.picker.hex,
                     takes_input: self.palette.is_none(),
                 })
                 .into_any_element()
@@ -484,7 +484,7 @@ impl Kkode {
     }
 }
 
-// Use the candidate palette directly so previews stay accurate as kkode's theme changes.
+// Use the candidate palette directly so previews stay accurate as gx's theme changes.
 fn theme_preview(palette: Palette) -> gpui::Div {
     let sidebar = theme::mix(palette.bg, palette.fg, 0.08);
     let muted = theme::mix(palette.bg, palette.fg, 0.38);

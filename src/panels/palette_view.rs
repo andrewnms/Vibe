@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     pub fn render_palette(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(p) = &self.palette else { return div().into_any_element() };
         let renaming = matches!(p.mode, PaletteMode::Rename { .. });
@@ -31,8 +31,8 @@ impl Kkode {
             selection: rgba(0x4a6cf733).into(),
             placeholder_color: rgb(0xc4c4c9).into(),
             chips: Vec::new(),
-            pick: |g: &Kkode| &g.query,
-            pick_mut: |g: &mut Kkode| &mut g.query,
+            pick: |g: &Gx| &g.query,
+            pick_mut: |g: &mut Gx| &mut g.query,
             takes_input: true,
         };
         let mut card = div()

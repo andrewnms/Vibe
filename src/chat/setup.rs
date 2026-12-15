@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// A view of `workspace`; with `saved`, it reopens that agent and conversation.
     pub(crate) fn new_restored(
         workspace: PathBuf,
@@ -38,7 +38,7 @@ impl Kkode {
             }
         });
         let terminal_mcp = (pane_kind == PaneKind::Agent).then(|| terminal::mcp::Server::start().ok()).flatten();
-        let mut kkode = Self {
+        let mut gx = Self {
             place: shell::place_label(&workspace),
             shown: true,
             pane: Bounds::default(),
@@ -52,7 +52,7 @@ impl Kkode {
             window_size: (0., 0.),
             workspace,
             conv: engine::Conversation::new(
-                std::env::var("KKODE_AGENT")
+                std::env::var("GX_AGENT")
                     .ok()
                     .or_else(|| saved.agent.clone())
                     .or_else(|| load_state("agent"))
@@ -173,8 +173,8 @@ impl Kkode {
             pulse_since: Instant::now(),
             checkpoints: Default::default(),
         };
-        kkode.theme_sent = (kkode.appearance, kkode.custom_theme);
-        kkode._subscriptions = vec![
+        gx.theme_sent = (gx.appearance, gx.custom_theme);
+        gx._subscriptions = vec![
             cx.observe_window_activation(window, |this, window, cx| {
                 this.window_active = window.is_window_active();
                 // Catch up on what the background skipped (git status, say).
@@ -209,14 +209,14 @@ impl Kkode {
         // While recording a shortcut, the next keystroke is the shortcut,
         // before any binding gets to act on it.
         let me = cx.entity().downgrade();
-        kkode._subscriptions.push(cx.intercept_keystrokes(move |ev, _window, cx| {
-            if let Some(kkode) = me.upgrade() {
-                if kkode.update(cx, |this, cx| this.record_keystroke(&ev.keystroke, cx)) {
+        gx._subscriptions.push(cx.intercept_keystrokes(move |ev, _window, cx| {
+            if let Some(gx) = me.upgrade() {
+                if gx.update(cx, |this, cx| this.record_keystroke(&ev.keystroke, cx)) {
                     cx.stop_propagation();
                 }
             }
         }));
-        if kkode.pane_kind == PaneKind::Agent && !defer_agent { kkode.connect(); }
-        kkode
+        if gx.pane_kind == PaneKind::Agent && !defer_agent { gx.connect(); }
+        gx
     }
 }

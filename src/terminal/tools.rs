@@ -10,7 +10,7 @@ pub(super) const RUN_WAIT_MAX: u64 = 55;
 /// Finished command tabs kept around before the oldest are closed.
 pub(super) const KEEP_FINISHED: usize = 4;
 
-impl Kkode {
+impl Gx {
     /// One `terminal_*` tool call from the agent.
     pub fn handle_terminal_call(&mut self, call: Call) {
         let args = &call.args;

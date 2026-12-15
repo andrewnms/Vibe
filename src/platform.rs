@@ -5,44 +5,14 @@ use std::{
     process::{Child, Command},
 };
 
+/// Keep existing ~/.gx installations in place on every OS.
 pub fn home_dir() -> Option<PathBuf> {
     // HOME overrides are useful on Unix; Windows' native profile is authoritative.
     dirs::home_dir()
 }
 
-/// Where kkode keeps its settings and state, on every OS.
-pub fn kkode_dir() -> Option<PathBuf> {
-    home_dir().map(|home| home.join(".kkode"))
-}
-
-/// Small settings files worth bringing over from the original app's ~/.gx.
-/// Conversations, workspaces, checkpoints, caches and the host's sockets stay behind.
-const CARRIED_OVER: &[&str] = &[
-    "agents.json", "agent", "mcp.json", "mcp-state.json", "editor.json", "keybindings",
-    "access.json", "theme", "theme_custom", "zoom", "topbar_auto_hide", "notify", "agent_sounds",
-];
-
-/// On first launch (no ~/.kkode yet), copy the small settings files from ~/.gx,
-/// which the original app still uses: it's only read, never changed.
-pub fn adopt_gx_settings() {
-    let (Some(home), Some(to)) = (home_dir(), kkode_dir()) else { return };
-    if let Err(e) = copy_settings(&home.join(".gx"), &to) {
-        eprintln!("kkode: couldn't copy settings from ~/.gx: {e}");
-    }
-}
-
-fn copy_settings(from: &Path, to: &Path) -> std::io::Result<()> {
-    if to.exists() || !from.is_dir() {
-        return Ok(());
-    }
-    std::fs::create_dir_all(to)?;
-    for name in CARRIED_OVER {
-        let file = from.join(name);
-        if file.is_file() {
-            std::fs::copy(&file, to.join(name))?;
-        }
-    }
-    Ok(())
+pub fn gx_dir() -> Option<PathBuf> {
+    home_dir().map(|home| home.join(".gx"))
 }
 
 pub fn expand_home(path: &str) -> PathBuf {
@@ -127,7 +97,7 @@ impl Shell {
     }
 
     pub fn detect() -> Self {
-        if let Some(path) = std::env::var_os("KKODE_SHELL").filter(|p| !p.is_empty()) {
+        if let Some(path) = std::env::var_os("GX_SHELL").filter(|p| !p.is_empty()) {
             return Self::from_path(path.into());
         }
         #[cfg(windows)]
@@ -290,7 +260,7 @@ pub fn notify(title: String, body: String) {
     std::thread::spawn(move || {
         // Left unset, mac-notification-sys looks up an app literally named
         // "use_default" via Launch Services, which pops a "Choose Application"
-        // dialog. Name the sender explicitly: kkode's own bundle when packaged,
+        // dialog. Name the sender explicitly: gx's own bundle when packaged,
         // Terminal for unbundled dev builds.
         #[cfg(target_os = "macos")]
         {
@@ -298,17 +268,23 @@ pub fn notify(title: String, body: String) {
             SENDER.call_once(|| {
                 let bundled = std::env::current_exe()
                     .is_ok_and(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS/"));
-                let _ = notify_rust::set_application(if bundled { "dev.kkode.app" } else { "com.apple.Terminal" });
+                let _ = notify_rust::set_application(if bundled { "dev.gx.app" } else { "com.apple.Terminal" });
             });
         }
         let mut notification = notify_rust::Notification::new();
-        notification.appname("kkode").summary(&title).body(&body);
+        notification.appname("Vibe").summary(&title).body(&body);
         #[cfg(windows)]
-        if dirs::data_dir().is_some_and(|path| path.join("Microsoft/Windows/Start Menu/Programs/kkode.lnk").is_file()) {
-            notification.app_id("dev.kkode.app");
+        if dirs::data_dir().is_some_and(|path| {
+            ["Vibe.lnk", "gx.lnk"].iter().any(|shortcut| {
+                path.join("Microsoft/Windows/Start Menu/Programs")
+                    .join(shortcut)
+                    .is_file()
+            })
+        }) {
+            notification.app_id("dev.gx.app");
         }
         if let Err(error) = notification.show() {
-            eprintln!("kkode: couldn't show notification: {error}");
+            eprintln!("gx: couldn't show notification: {error}");
         }
     });
 }
@@ -388,33 +364,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn first_launch_copies_only_small_settings_and_leaves_the_old_dir_alone() {
-        let root = std::env::temp_dir().join(format!("kkode-adopt-{:x}", rand::random::<u64>()));
-        let (old, new) = (root.join("old"), root.join("new"));
-        std::fs::create_dir_all(old.join("workspaces/app")).unwrap();
-        std::fs::create_dir_all(old.join("host")).unwrap();
-        for (name, text) in [("agents.json", "{}"), ("agent", "claude"), ("keybindings", "{}"), ("history", "old prompts"), ("workspace", "/w"), ("workspaces/app/main.rs", "fn main() {}")] {
-            std::fs::write(old.join(name), text).unwrap();
-        }
-        copy_settings(&old, &new).unwrap();
-        let mut copied: Vec<String> = std::fs::read_dir(&new).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-        copied.sort();
-        assert_eq!(copied, ["agent", "agents.json", "keybindings"]);
-        assert_eq!(std::fs::read_to_string(new.join("agent")).unwrap(), "claude");
-        // The old folder is untouched.
-        assert_eq!(std::fs::read_to_string(old.join("workspaces/app/main.rs")).unwrap(), "fn main() {}");
-        assert_eq!(std::fs::read_dir(&old).unwrap().count(), 7);
-        // Once the new folder exists, later launches leave it as it is.
-        std::fs::write(old.join("agent"), "codex").unwrap();
-        copy_settings(&old, &new).unwrap();
-        assert_eq!(std::fs::read_to_string(new.join("agent")).unwrap(), "claude");
-        // No old folder: nothing to copy, and the new one isn't made early.
-        copy_settings(&root.join("missing"), &root.join("fresh")).unwrap();
-        assert!(!root.join("fresh").exists());
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn native_shell_arguments() {
         assert_eq!(
             Shell::from_path("powershell.exe".into()).args(Some("echo hello")),
@@ -454,7 +403,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn resolves_and_runs_windows_command_shims() {
-        let root = std::env::temp_dir().join(format!("kkode shim test {}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("gx shim test {}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let script = root.join("agent.cmd");
         std::fs::write(&script, "@echo off\r\necho %1\r\n").unwrap();

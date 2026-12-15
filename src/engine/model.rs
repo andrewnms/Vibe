@@ -61,13 +61,13 @@ impl ToolCall {
         self.sends_files() || ["image generation", "imagegen", "image gen", "generate image", "generate video"].iter().any(|n| name.contains(n))
     }
 
-    /// A call to kkode's own `send_file` (`mcp__kkode-terminal__send_file`,
-    /// titled "kkode-terminal: send_file"): the files it names are part of
+    /// A call to gx's own `send_file` (`mcp__gx-terminal__send_file`,
+    /// titled "gx-terminal: send_file"): the files it names are part of
     /// the reply. They come from its input, which the agent keeps in its
     /// history, so they show again when the conversation is reopened.
     pub fn sends_files(&self) -> bool {
         let name = format!("{} {}", self.name, self.title);
-        name.contains("kkode") && name.contains("send_file")
+        name.contains("gx") && name.contains("send_file")
     }
 
     /// The line a `send_file` call shows under its files.

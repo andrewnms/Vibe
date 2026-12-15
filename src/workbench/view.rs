@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// `inset`: leave room for the top bar (in the left and right docks).
     pub fn render_workbench(&self, width: f32, inset: bool, cx: &mut Context<Self>) -> AnyElement {
         let b = &self.bench;
@@ -135,7 +135,7 @@ impl Kkode {
             return empty_state("No files here yet.", None);
         }
         let rows = b.file_rows.clone();
-        let list = gpui::uniform_list("file-tree", rows.len(), cx.processor(move |this: &mut Kkode, range: std::ops::Range<usize>, _, cx| {
+        let list = gpui::uniform_list("file-tree", rows.len(), cx.processor(move |this: &mut Gx, range: std::ops::Range<usize>, _, cx| {
             range.filter_map(|i| rows.get(i).map(|(node, depth)| this.render_file_tree_row(node, *depth, i, cx))).collect::<Vec<_>>()
         })).track_scroll(b.files_scroll.clone()).flex_1().min_h_0().px_1p5();
         div().flex_1().min_h_0().flex().flex_col().child(list).into_any_element()

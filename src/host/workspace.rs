@@ -1,5 +1,5 @@
 //! Same-user workspace calls: commands, file reads and writes, and file
-//! tree changes, run in kkode Host.
+//! tree changes, run in Vibe Host.
 use std::{
     io::{self, BufReader, Read, Write},
     os::unix::net::UnixStream,
@@ -52,7 +52,7 @@ pub(crate) fn call(request: Request, input: &[u8], timeout: Duration) -> io::Res
     socket.shutdown(std::net::Shutdown::Write)?;
     let mut reader = BufReader::new(socket);
     let line = protocol::read_line(&mut reader)?
-        .ok_or_else(|| io::Error::other("kkode Host closed without a workspace reply."))?;
+        .ok_or_else(|| io::Error::other("Vibe Host closed without a workspace reply."))?;
     let reply: Value = serde_json::from_slice(&line)?;
     if let Some(error) = reply["error"].as_str() {
         return Err(io::Error::other(error));

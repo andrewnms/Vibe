@@ -1,9 +1,9 @@
-//! Every keyboard action kkode defines. Keymaps bind keys to these.
+//! Every keyboard action gx defines. Keymaps bind keys to these.
 
 use gpui::actions;
 
 actions!(
-    kkode,
+    gx,
     [
         Submit, SendLater, Newline, Escape, NewConversation, OpenFolder, NewBlankWorkspace,
         Backspace, BackspaceWord, BackspaceLine, Delete, DeleteWord, DeleteLine,

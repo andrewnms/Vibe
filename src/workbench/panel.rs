@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     pub fn toggle_workbench(&mut self, cx: &mut Context<Self>) {
         if self.bench.open {
             self.close_workbench();

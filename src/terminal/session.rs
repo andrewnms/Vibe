@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// A shell in the terminal host, read and written by two threads of kkode's
+/// A shell in the terminal host, read and written by two threads of gx's
 /// own: the reader feeds alacritty's parser and pulls out picture commands
 /// in step with the text, so each lands where the cursor was. None if the
 /// host can't be reached.
@@ -17,7 +17,7 @@ pub(super) fn start_hosted(
     let closer = out.try_clone().ok()?;
     let (tx, rx) = mpsc::channel::<IoMsg>();
     std::thread::Builder::new()
-        .name("kkode-term-write".into())
+        .name("gx-term-write".into())
         .spawn(move || {
             while let Ok(msg) = rx.recv() {
                 match msg {
@@ -40,7 +40,7 @@ pub(super) fn start_hosted(
     let host_id = spawn.id;
     let tx_shutdown = tx.clone();
     std::thread::Builder::new()
-        .name("kkode-term-read".into())
+        .name("gx-term-read".into())
         .spawn(move || {
             read_loop(out, term, listener.clone(), graphics, replies);
             if let Some(status) = crate::pty_host::exit_status(host_id) {
@@ -157,7 +157,7 @@ pub(super) fn read_loop(
 impl Session {
     /// A login shell, or with `command`, that one command run by the shell.
     /// With `keep`, the shell runs in the terminal host under that id and
-    /// outlives kkode (see `pty_host`); if it's already running there, this
+    /// outlives gx (see `pty_host`); if it's already running there, this
     /// connects back to it.
     pub(super) fn spawn(id: u64, dir: &Path, cols: usize, rows: usize, command: Option<&str>, keep: Option<u64>) -> Result<Self, String> {
         let shell = crate::platform::Shell::detect();
@@ -184,7 +184,7 @@ impl Session {
         command: Option<&str>,
         keep: Option<u64>,
     ) -> Result<Self, String> {
-        let env = [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "kkode")];
+        let env = [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "gx")];
         let ws = WindowSize { num_lines: rows as u16, num_cols: cols as u16, cell_width: 8, cell_height: 16 };
         let (etx, erx) = mpsc::channel();
         let listener = Listener(etx);
@@ -207,12 +207,12 @@ impl Session {
                 cell_h: 16,
             };
             let tx = start_hosted(&spawn, term.clone(), listener.clone(), graphics.clone())
-                .ok_or_else(|| format!("Couldn't connect {title} to kkode Host."))?;
+                .ok_or_else(|| format!("Couldn't connect {title} to Vibe Host."))?;
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             {
                 // Asked off the UI thread: the host answers once the shell has started.
                 let pid = pid.clone();
-                let _ = std::thread::Builder::new().name("kkode-term-pid".into()).spawn(move || {
+                let _ = std::thread::Builder::new().name("gx-term-pid".into()).spawn(move || {
                     if let Some(p) = crate::pty_host::shell_pid(host_id) {
                         pid.store(p, std::sync::atomic::Ordering::Relaxed);
                     }
@@ -480,7 +480,7 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.tx.shutdown();
-        // A tab closed (or its workspace) ends its shell; quitting kkode keeps it.
+        // A tab closed (or its workspace) ends its shell; quitting gx keeps it.
         if let Some(id) = self.host_id.filter(|_| self.keep.is_none() || !crate::pty_host::is_quitting()) {
             crate::pty_host::kill(id);
         }

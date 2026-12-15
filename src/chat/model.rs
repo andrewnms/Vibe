@@ -5,7 +5,7 @@ use super::*;
 pub(crate) use crate::engine::model::*;
 
 /// How the built-in terminal server is recorded when you turn it off.
-pub(crate) const BUILTIN_TERMINAL: &str = "builtin:kkode-terminal";
+pub(crate) const BUILTIN_TERMINAL: &str = "builtin:gx-terminal";
 
 pub(crate) const FADE: usize = 28;
 

@@ -54,7 +54,7 @@ impl Worker {
         let (jobs, inbox) = mpsc::channel::<Job>();
         let (outbox, done) = mpsc::channel();
         std::thread::Builder::new()
-            .name("kkode-checkpoints".into())
+            .name("gx-checkpoints".into())
             .spawn(move || {
                 // Each turn's "before", for an "after" asked for before its answer arrived.
                 let mut befores: HashMap<usize, String> = HashMap::new();
@@ -155,7 +155,7 @@ pub(crate) struct Checkpoints {
     note: Option<String>,
 }
 
-impl Kkode {
+impl Gx {
     fn checkpoint_jobs(&mut self) -> Option<&mpsc::Sender<Job>> {
         let c = &mut self.checkpoints;
         if c.worker.is_none() && !c.unavailable {
@@ -382,7 +382,7 @@ impl Kkode {
                         t.checkpoint.undone = Some(safety);
                     }
                     self.checkpoints.note = Some(format!(
-                        "(Note from kkode: I undid the file changes from my message \"{prompt}\" and everything after it, so the project's \
+                        "(Note from Vibe: I undid the file changes from my message \"{prompt}\" and everything after it, so the project's \
                          files are back to how they were before that message. Read files again before relying on edits made since then.)"
                     ));
                     self.files_changed_on_disk(cx);
@@ -396,7 +396,7 @@ impl Kkode {
                         t.checkpoint.undone = None;
                     }
                     self.checkpoints.note = Some(
-                        "(Note from kkode: I redid the file changes I had undone, so the project's files are back to how they were just before the undo.)".into(),
+                        "(Note from Vibe: I redid the file changes I had undone, so the project's files are back to how they were just before the undo.)".into(),
                     );
                     self.files_changed_on_disk(cx);
                     self.show_flash("Changes are back");
@@ -405,7 +405,7 @@ impl Kkode {
             },
             Done::Discarded { result } => match result {
                 Ok(()) => {
-                    self.checkpoints.note = Some("(Note from kkode: I discarded changes from an earlier turn. Read affected files again.)".into());
+                    self.checkpoints.note = Some("(Note from Vibe: I discarded changes from an earlier turn. Read affected files again.)".into());
                     self.files_changed_on_disk(cx);
                     self.show_flash("Turn changes discarded");
                 }
@@ -428,7 +428,7 @@ impl Kkode {
                     }
                     if matches!(&self.bench.doc, Some(Doc::TurnDiff(d)) if d.files.is_empty()) { self.bench.doc = None; }
                     self.refresh_file_tree(cx);
-                    self.checkpoints.note = Some("(Note from kkode: I discarded a line from an earlier turn. Read affected files again.)".into());
+                    self.checkpoints.note = Some("(Note from Vibe: I discarded a line from an earlier turn. Read affected files again.)".into());
                     self.show_flash("Line change discarded");
                 }
                 Err(e) => self.show_flash(format!("Couldn't discard line: {e}")),

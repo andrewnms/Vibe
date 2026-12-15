@@ -1,4 +1,4 @@
-//! Same-user desktop connection to the agent process hosted by kkode.
+//! Same-user desktop connection to the agent process hosted by Vibe.
 use std::{
     fs::OpenOptions,
     io::{self, BufReader},
@@ -66,7 +66,7 @@ pub(crate) fn save_transcript(session: String, markdown: String) -> io::Result<(
         })?,
     )?;
     let line = protocol::read_line(&mut BufReader::new(stream))?
-        .ok_or_else(|| io::Error::other("kkode Host closed without saving the transcript."))?;
+        .ok_or_else(|| io::Error::other("Vibe Host closed without saving the transcript."))?;
     let reply: Value = serde_json::from_slice(&line)?;
     if let Some(error) = reply["error"].as_str() {
         return Err(io::Error::other(error));
@@ -83,7 +83,7 @@ fn control(mut stream: UnixStream, params: Value, timeout: Duration) -> super::R
         .map_err(|error| error.to_string())?;
     let reply = protocol::read_line(&mut BufReader::new(stream))
         .map_err(|error| error.to_string())?
-        .ok_or("kkode Host closed without replying.")?;
+        .ok_or("Vibe Host closed without replying.")?;
     let reply: Value = serde_json::from_slice(&reply).map_err(|error| error.to_string())?;
     if let Some(error) = reply["error"].as_str() {
         return Err(error.into());
@@ -91,7 +91,7 @@ fn control(mut stream: UnixStream, params: Value, timeout: Duration) -> super::R
     reply
         .get("result")
         .cloned()
-        .ok_or_else(|| "Invalid kkode Host reply.".into())
+        .ok_or_else(|| "Invalid Vibe Host reply.".into())
 }
 
 /// A host the desktop started from another build speaks a protocol this
@@ -104,7 +104,7 @@ fn retire_stale_host(path: &Path) {
     let info = match control(stream, json!({"method": "host.info"}), Duration::from_secs(3)) {
         Ok(info) => info,
         Err(error) => {
-            eprintln!("kkode: kkode Host did not report its build ({error}). Quit it to pick up this version.");
+            eprintln!("vibe: Vibe Host did not report its build ({error}). Quit it to pick up this version.");
             return;
         }
     };
@@ -112,7 +112,7 @@ fn retire_stale_host(path: &Path) {
         return;
     }
     if let Err(error) = stop_host(path) {
-        eprintln!("kkode: could not stop the old kkode Host: {error}");
+        eprintln!("vibe: could not stop the old Vibe Host: {error}");
     }
 }
 
@@ -140,13 +140,13 @@ pub(crate) fn connect(launch: Launch) -> io::Result<(UnixStream, BufReader<UnixS
     protocol::write_line(&mut stream, &serde_json::to_value(launch)?)?;
     let mut incoming = BufReader::new(stream.try_clone()?);
     let reply = protocol::read_line(&mut incoming)?
-        .ok_or_else(|| io::Error::other("kkode Host closed during agent launch."))?;
+        .ok_or_else(|| io::Error::other("Vibe Host closed during agent launch."))?;
     let value: Value = serde_json::from_slice(&reply)?;
     if value["ready"] != true {
         return Err(io::Error::other(
             value["error"]
                 .as_str()
-                .unwrap_or("kkode Host could not start the agent."),
+                .unwrap_or("Vibe Host could not start the agent."),
         ));
     }
     stream.set_read_timeout(None)?;
@@ -170,7 +170,7 @@ pub(crate) fn connect_host() -> io::Result<UnixStream> {
     }
     // A host never starts another host: that chain would exhaust processes.
     if super::in_host() {
-        return Err(io::Error::other("kkode Host can't start another host."));
+        return Err(io::Error::other("Vibe Host can't start another host."));
     }
     let exe = super::launch_exe()?;
     let log = OpenOptions::new()
@@ -195,7 +195,7 @@ pub(crate) fn connect_host() -> io::Result<UnixStream> {
         }
         if child.try_wait()?.is_some() || Instant::now() >= deadline {
             return Err(io::Error::other(format!(
-                "kkode Host did not start. See {}.",
+                "Vibe Host did not start. See {}.",
                 dir.join("desktop-host.log").display()
             )));
         }
@@ -218,7 +218,7 @@ pub(super) fn listen(dir: &Path) -> io::Result<()> {
             if active.load(Ordering::Acquire) >= 128 {
                 let _ = protocol::write_line(
                     &mut &stream,
-                    &json!({"error": "kkode Host has reached its connection limit."}),
+                    &json!({"error": "Vibe Host has reached its connection limit."}),
                 );
                 continue;
             }
@@ -252,7 +252,7 @@ fn serve(mut stream: UnixStream) -> io::Result<()> {
                     });
                     json!({"result": {"stopping": true}})
                 }
-                _ => json!({"error": "Unknown kkode Host method."}),
+                _ => json!({"error": "Unknown Vibe Host method."}),
             };
             return protocol::write_line(&mut stream, &result);
         }
@@ -405,7 +405,7 @@ fn relay(stream: &mut UnixStream, acp: &mut Acp, input: std::sync::mpsc::Receive
                         if !conversation.may_open(request)
                             || (request["method"] == "session/prompt" && conversation.running())
                         {
-                            let error = json!({"jsonrpc":"2.0", "id": request["id"], "error":{"code":-32001,"message":"That conversation is already active in kkode Host."}});
+                            let error = json!({"jsonrpc":"2.0", "id": request["id"], "error":{"code":-32001,"message":"That conversation is already active in Vibe Host."}});
                             if protocol::write_line(stream, &json!({"message": error})).is_err() {
                                 detached = Some(Instant::now());
                             }

@@ -87,7 +87,7 @@ pub(super) const CARD_W: f32 = 232.;
 pub(super) const CARD_H: f32 = 146.;
 
 /// A small picture of a workspace: the latest exchange of its conversation.
-pub(super) fn card_preview(g: &Kkode) -> AnyElement {
+pub(super) fn card_preview(g: &Gx) -> AnyElement {
     let mut page = div().size_full().flex().flex_col().gap(px(5.)).px(px(9.)).pt(px(8.)).pb(px(36.)).overflow_hidden();
     let Some(turn) = g.conv.turns.iter().rev().find(|t| !t.prompt.trim().is_empty() || !t.items.is_empty()) else {
         return page
@@ -139,7 +139,7 @@ pub(super) fn card_preview(g: &Kkode) -> AnyElement {
 }
 
 /// One or two letters for a workspace's badge, from its project's name
-/// (the title's "project › worktree"): "kkode" → "Kk", "my-app" → "MA".
+/// (the title's "project › worktree"): "gx" → "Gx", "my-app" → "MA".
 pub(super) fn monogram(place: &str, path: &Path) -> String {
     let name = place.split(" › ").next().filter(|s| !s.is_empty());
     let name = name.map(str::to_string).unwrap_or_else(|| folder_name(path));
@@ -151,7 +151,7 @@ pub(super) fn monogram(place: &str, path: &Path) -> String {
     };
     let mut out = letters.to_uppercase();
     if words.len() == 1 && out.chars().count() == 2 {
-        // "kkode" → "Kk": a single word reads better with one capital.
+        // "gx" → "Gx": a single word reads better with one capital.
         let mut c = out.chars();
         out = c.next().into_iter().collect::<String>() + &c.as_str().to_lowercase();
     }

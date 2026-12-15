@@ -1,11 +1,10 @@
-//! Every agent's conversations: the ones started in kkode, which enter history
+//! Every agent's conversations: the ones started in GX, which enter history
 //! before their adapter lists them, and the last list each agent gave.
 
 use super::*;
 
-/// Prompts that started with this were hidden sessions (commit messages) made
-/// by the original app this one is forked from. Agents share their history
-/// with it, so keep them out of the history.
+/// Prompts that started with this were gx's own hidden sessions (commit
+/// messages); keep them out of the history.
 const SIDE_MARK: &str = "[gx]";
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -105,7 +104,7 @@ impl History {
             }
             let time = |u: &Option<String>| u.as_deref().and_then(history_timestamp);
             match seen.get(&(row.agent.clone(), row.id.clone())) {
-                // Continued outside kkode since: the later time counts.
+                // Continued outside GX since: the later time counts.
                 Some(&i) => {
                     if time(&row.updated) > time(&rows[i].updated) {
                         rows[i].updated = row.updated;
@@ -225,7 +224,7 @@ async fn list_all(mut acp: Acp, cx: &mut gpui::AsyncApp) -> Option<Vec<Value>> {
         json!({
             "protocolVersion": 1,
             "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
-            "clientInfo": {"name": "kkode", "version": env!("CARGO_PKG_VERSION")}
+            "clientInfo": {"name": "Vibe", "version": env!("CARGO_PKG_VERSION")}
         }),
     );
     let mut initialized = false;
@@ -255,7 +254,7 @@ async fn list_all(mut acp: Acp, cx: &mut gpui::AsyncApp) -> Option<Vec<Value>> {
     None
 }
 
-impl Kkode {
+impl Gx {
     pub(crate) fn publish_history(&mut self, cx: &mut Context<Self>) {
         let (Some(id), Some(turn)) = (&self.conv.session_id, self.conv.turns.first()) else {
             return;

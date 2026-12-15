@@ -8,7 +8,7 @@ fn history_reuses_pane(kind: &crate::chat::PaneKind, busy: bool, started: bool, 
     *kind == crate::chat::PaneKind::Agent && !busy && !started && !draft
 }
 
-fn blank_agent_pane(chat: &crate::chat::Kkode) -> bool {
+fn blank_agent_pane(chat: &crate::chat::Gx) -> bool {
     let started = !chat.conv.turns.is_empty() || chat.restore_session.is_some() || chat.opening_chat;
     history_reuses_pane(&chat.pane_kind, chat.busy(), started, !chat.editor.text.trim().is_empty())
 }
@@ -98,18 +98,18 @@ impl Shell {
     /// The conversations in this window that are working or want you, most
     /// urgent first. Idle ones (blank, or read and quiet) stay in Chats.
     pub(super) fn inbox_entries(&self, cx: &gpui::App) -> Vec<inbox::Entry> {
-        let mut out: Vec<inbox::Entry> = self.views.iter().flat_map(|v| v.kkode.read(cx).inbox_entries(&v.kkode, v.id, cx)).collect();
+        let mut out: Vec<inbox::Entry> = self.views.iter().flat_map(|v| v.gx.read(cx).inbox_entries(&v.gx, v.id, cx)).collect();
         out.retain(|e| e.state.group() != inbox::Group::Idle);
         inbox::sort(&mut out);
         out
     }
 
     pub(super) fn attention_count(&self, cx: &gpui::App) -> usize {
-        let one = |g: &Kkode| g.agent_state().wants_you() as usize;
+        let one = |g: &Gx| g.agent_state().wants_you() as usize;
         self.views
             .iter()
             .map(|v| {
-                let g = v.kkode.read(cx);
+                let g = v.gx.read(cx);
                 one(g) + g.split_chats.iter().filter(|(_, c)| c.read(cx).pane_kind == crate::chat::PaneKind::Agent).map(|(_, c)| one(c.read(cx))).sum::<usize>()
             })
             .sum()
@@ -124,7 +124,7 @@ impl Shell {
         self.cycler = None;
         // History and inbox are views of the same sidebar.
         for v in &self.views {
-            v.kkode.update(cx, |g, cx| {
+            v.gx.update(cx, |g, cx| {
                 g.sidebar = false;
                 for (_, chat) in &g.split_chats {
                     chat.update(cx, |c, _| c.sidebar = false);
@@ -148,9 +148,9 @@ impl Shell {
     fn show_history_from_inbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.inbox = None;
         if let Some(view) = self.view(self.focused) {
-            let g = view.kkode.read(cx);
+            let g = view.gx.read(cx);
             let target = g.split_chats.iter().find(|(id, _)| *id == g.chat_focus)
-                .map_or_else(|| view.kkode.clone(), |(_, chat)| chat.clone());
+                .map_or_else(|| view.gx.clone(), |(_, chat)| chat.clone());
             target.update(cx, |g, cx| {
                 if !g.sidebar {
                     g.toggle_sidebar();
@@ -167,7 +167,7 @@ impl Shell {
     /// Put the keyboard back in the conversation that had it, split off or not.
     pub(super) fn focus_conversation(&self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(v) = self.view(self.focused) else { return };
-        let g = v.kkode.read(cx);
+        let g = v.gx.read(cx);
         let chat = g.split_chats.iter().find(|(id, _)| *id == g.chat_focus);
         let focus = chat.map_or(&g.focus, |(_, c)| &c.read(cx).focus).clone();
         window.focus(&focus);
@@ -183,7 +183,7 @@ impl Shell {
         }
         self.show(view, window, cx);
         if let Some(v) = self.view(view) {
-            v.kkode.clone().update(cx, |g, cx| {
+            v.gx.clone().update(cx, |g, cx| {
                 g.show_chat(chat.unwrap_or(0), window, cx);
             });
         }
@@ -193,16 +193,16 @@ impl Shell {
     /// Focus an open conversation, or load history in the focused agent pane.
     pub(super) fn open_history_chat(&mut self, view: u64, split: Option<u64>, (agent, session, cwd): (&str, &str, &str), window: &mut Window, cx: &mut Context<Self>) {
         let Some(view) = self.view(view) else { return };
-        let source = split.and_then(|id| view.kkode.read(cx).split_chats.iter().find(|(c, _)| *c == id))
-            .map_or_else(|| view.kkode.clone(), |(_, chat)| chat.clone());
+        let source = split.and_then(|id| view.gx.read(cx).split_chats.iter().find(|(c, _)| *c == id))
+            .map_or_else(|| view.gx.clone(), |(_, chat)| chat.clone());
         let origin = source.read(cx);
-        let matches = |chat: &Kkode| {
+        let matches = |chat: &Gx| {
             chat.pane_kind == crate::chat::PaneKind::Agent
                 && (chat.conv.session_id.as_deref() == Some(session) || chat.restore_session.as_deref() == Some(session))
                 && chat.conv.agent.id() == agent
         };
         let live = self.views.iter().find_map(|view| {
-            let host = view.kkode.read(cx);
+            let host = view.gx.read(cx);
             if matches(host) {
                 return Some((view.id, None));
             }
@@ -215,10 +215,10 @@ impl Shell {
                 .or_else(|| origin.history_rows(cx).into_iter().find(|row| row.id == session).map(|row| row.title));
             // An empty agent pane on screen takes it, the one picked from first;
             // a pane with a chat in it is never touched.
-            let host = view.kkode.read(cx);
+            let host = view.gx.read(cx);
             let mut leaves = Vec::new();
             host.chat_tree.leaves(&mut leaves);
-            let pane = |id: u64| if id == 0 { Some(view.kkode.clone()) } else { host.split_chats.iter().find(|(c, _)| *c == id).map(|(_, chat)| chat.clone()) };
+            let pane = |id: u64| if id == 0 { Some(view.gx.clone()) } else { host.split_chats.iter().find(|(c, _)| *c == id).map(|(_, chat)| chat.clone()) };
             let from = split.unwrap_or(0);
             let empty = leaves.iter().copied()
                 .filter(|id| *id != crate::chat::EMPTY_CHAT)
@@ -226,13 +226,13 @@ impl Shell {
                 .filter(|(_, chat)| blank_agent_pane(chat.read(cx)))
                 .min_by_key(|(id, _)| *id != from);
             if let Some((id, target)) = empty {
-                view.kkode.update(cx, |host, cx| host.show_chat(id, window, cx));
+                view.gx.update(cx, |host, cx| host.show_chat(id, window, cx));
                 target.update(cx, |chat, cx| {
                     chat.open_chat(agent, session.into(), cwd.into(), title);
                     cx.notify();
                 });
             } else {
-                view.kkode.update(cx, |host, cx| {
+                view.gx.update(cx, |host, cx| {
                     if let Some(id) = split { host.chat_focus = id; }
                     host.open_history_in_new_pane(agent, session, cwd, title, window, cx);
                 });
@@ -240,8 +240,8 @@ impl Shell {
         }
     }
 
-    pub(super) fn inbox_answer(&mut self, kkode: &Entity<Kkode>, turn: usize, item: usize, option: String, cx: &mut Context<Self>) {
-        kkode.update(cx, |g, cx| {
+    pub(super) fn inbox_answer(&mut self, gx: &Entity<Gx>, turn: usize, item: usize, option: String, cx: &mut Context<Self>) {
+        gx.update(cx, |g, cx| {
             g.answer_permission(turn, item, option);
             cx.notify();
         });
@@ -296,8 +296,8 @@ impl Shell {
                     let allow = key == "a";
                     if let Some((option, _, _)) = ask.options.iter().find(|o| o.2 == allow) {
                         inbox.picked = next;
-                        let (kkode, turn, item, option) = (e.kkode.clone(), ask.turn, ask.item, option.clone());
-                        self.inbox_answer(&kkode, turn, item, option, cx);
+                        let (gx, turn, item, option) = (e.gx.clone(), ask.turn, ask.item, option.clone());
+                        self.inbox_answer(&gx, turn, item, option, cx);
                     }
                 }
             }
@@ -305,8 +305,8 @@ impl Shell {
             "x" => {
                 if let Some(e) = picked.filter(|e| e.state.group() == inbox::Group::Finished) {
                     inbox.picked = next;
-                    let kkode = e.kkode.clone();
-                    self.inbox_mark_read([kkode], cx);
+                    let gx = e.gx.clone();
+                    self.inbox_mark_read([gx], cx);
                 }
             }
             _ => {}
@@ -314,9 +314,9 @@ impl Shell {
         cx.notify();
     }
 
-    pub(super) fn inbox_mark_read(&mut self, read: impl IntoIterator<Item = Entity<Kkode>>, cx: &mut Context<Self>) {
-        for kkode in read {
-            kkode.update(cx, |g, cx| {
+    pub(super) fn inbox_mark_read(&mut self, read: impl IntoIterator<Item = Entity<Gx>>, cx: &mut Context<Self>) {
+        for gx in read {
+            gx.update(cx, |g, cx| {
                 g.unread = false;
                 cx.notify();
             });
@@ -335,10 +335,10 @@ impl Shell {
 
         // The top bar's left buttons again, in the same spot, so they stay
         // put while this is open; the inbox button closes it.
-        let tools = self.view(self.focused).map(|v| v.kkode.clone()).map(|kkode| kkode.update(cx, |g, cx| g.render_chat_tools(false, true, false, cx)));
+        let tools = self.view(self.focused).map(|v| v.gx.clone()).map(|gx| gx.update(cx, |g, cx| g.render_chat_tools(false, true, false, cx)));
         let header = div().relative().flex_none().h(gpx(crate::ui::LIGHTS_Y * 2.)).children(tools);
 
-        let finished: Vec<_> = all.iter().filter(|e| e.state.group() == inbox::Group::Finished).map(|e| e.kkode.clone()).collect();
+        let finished: Vec<_> = all.iter().filter(|e| e.state.group() == inbox::Group::Finished).map(|e| e.gx.clone()).collect();
         let title = div()
             .flex_none()
             .flex()
@@ -567,7 +567,7 @@ impl Shell {
             let main = ask.options.iter().position(|o| o.2);
             let mut buttons = div().flex().flex_wrap().gap_1p5().pt_1p5();
             for (n, (option, label, _)) in ask.options.iter().enumerate() {
-                let (kkode, turn, item, option) = (e.kkode.clone(), ask.turn, ask.item, option.clone());
+                let (gx, turn, item, option) = (e.gx.clone(), ask.turn, ask.item, option.clone());
                 let button = div()
                     .id(ElementId::Name(format!("{name}-ask-{n}").into()))
                     .max_w_full()
@@ -586,7 +586,7 @@ impl Shell {
                 };
                 buttons = buttons.child(button.on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
-                    this.inbox_answer(&kkode, turn, item, option.clone(), cx);
+                    this.inbox_answer(&gx, turn, item, option.clone(), cx);
                 })));
             }
             body = body.child(buttons);

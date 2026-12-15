@@ -10,7 +10,7 @@ pub(crate) fn read_line(reader: &mut impl BufRead) -> io::Result<Option<Vec<u8>>
     let mut line = Vec::new();
     reader.take(MAX_LINE + 1).read_until(b'\n', &mut line)?;
     if line.len() as u64 > MAX_LINE {
-        return Err(io::Error::other("kkode Host message too large"));
+        return Err(io::Error::other("Vibe Host message too large"));
     }
     Ok((!line.is_empty()).then_some(line))
 }
@@ -18,7 +18,7 @@ pub(crate) fn read_line(reader: &mut impl BufRead) -> io::Result<Option<Vec<u8>>
 pub(crate) fn write_line(writer: &mut impl Write, value: &Value) -> io::Result<()> {
     let encoded = serde_json::to_vec(value)?;
     if encoded.len() as u64 >= MAX_LINE {
-        return Err(io::Error::other("kkode Host message too large"));
+        return Err(io::Error::other("Vibe Host message too large"));
     }
     writer.write_all(&encoded)?;
     writer.write_all(b"\n")?;

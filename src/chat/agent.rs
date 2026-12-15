@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     // ---------- fx connection ----------
 
     pub(crate) fn connect(&mut self) {
@@ -39,7 +39,7 @@ impl Kkode {
         let agent = self.conv.agent.clone();
         let workspace = self.workspace.clone();
         let (send, receive) = std::sync::mpsc::channel();
-        let started = std::thread::Builder::new().name("kkode-agent-connect".into()).spawn(move || {
+        let started = std::thread::Builder::new().name("vibe-agent-connect".into()).spawn(move || {
             let result = if let Some((bin, args)) = agent.find() {
                 Acp::connect(agent.id(), &bin, &args, &agent.env(), &workspace)
                     .map_err(|e| format!("Couldn't start {}: {e}", agent.label()))
@@ -74,10 +74,10 @@ impl Kkode {
                         "clientCapabilities": {
                             "fs": {"readTextFile": false, "writeTextFile": false},
                             "terminal": false,
-                            // kkode can run a login command in its terminal panel.
+                            // gx can run a login command in its terminal panel.
                             "auth": {"terminal": true}
                         },
-                        "clientInfo": {"name": "kkode", "version": env!("CARGO_PKG_VERSION")}
+                        "clientInfo": {"name": "Vibe", "version": env!("CARGO_PKG_VERSION")}
                     }),
                     Pending::Init,
                 );

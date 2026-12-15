@@ -5,7 +5,7 @@
 use super::*;
 use crate::access::{self, Access};
 
-impl Kkode {
+impl Gx {
     /// Where the project default is kept: a worktree shares its project's.
     fn access_project(&self) -> String {
         crate::shell::project_of(&self.workspace).to_string_lossy().into_owned()
@@ -36,7 +36,7 @@ impl Kkode {
         self.show_flash(format!("New conversations here start with {}", self.conv.access.label().to_lowercase()));
     }
 
-    /// Whether kkode's access level applies: once the agent has started, and
+    /// Whether gx's access level applies: once the agent has started, and
     /// not for agents whose own modes already set how much they may do (see
     /// `access::agent_has_permission_modes`).
     pub(crate) fn access_applies(&self) -> bool {

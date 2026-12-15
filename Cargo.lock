@@ -2829,6 +2829,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "gx"
+version = "0.2.8"
+dependencies = [
+ "alacritty_terminal",
+ "async-channel 2.5.0",
+ "base64 0.22.1",
+ "block",
+ "block2",
+ "core-graphics 0.24.0",
+ "dirs 5.0.1",
+ "embed-resource",
+ "flate2",
+ "gpui",
+ "image",
+ "libc",
+ "notify-rust",
+ "objc",
+ "objc2",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "rand 0.8.8",
+ "raw-window-handle",
+ "regex",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "trash",
+ "ttf-parser 0.25.1",
+ "ureq",
+ "url",
+ "which",
+ "windows-sys 0.61.2",
+ "wry",
+ "zip",
+]
+
+[[package]]
 name = "h2"
 version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3459,44 +3497,6 @@ checksum = "6aae1df220ece3c0ada96b8153459b67eebe9ae9212258bb0134ae60416fdf76"
 dependencies = [
  "libc",
  "libloading",
-]
-
-[[package]]
-name = "kkode"
-version = "0.2.8"
-dependencies = [
- "alacritty_terminal",
- "async-channel 2.5.0",
- "base64 0.22.1",
- "block",
- "block2",
- "core-graphics 0.24.0",
- "dirs 5.0.1",
- "embed-resource",
- "flate2",
- "gpui",
- "image",
- "libc",
- "notify-rust",
- "objc",
- "objc2",
- "objc2-foundation",
- "objc2-web-kit",
- "rand 0.8.8",
- "raw-window-handle",
- "regex",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "trash",
- "ttf-parser 0.25.1",
- "ureq",
- "url",
- "which",
- "windows-sys 0.61.2",
- "wry",
- "zip",
 ]
 
 [[package]]

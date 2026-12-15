@@ -1,5 +1,5 @@
 //! What the Reels page's WKWebView needs that wry doesn't offer: the editing
-//! commands kkode's shortcuts hand back to the page, the page's light or dark
+//! commands gx's shortcuts hand back to the page, the page's light or dark
 //! look, and sheets for a page's alert(), confirm() and prompt().
 
 use objc2::{msg_send, rc::Retained, runtime::AnyObject};
@@ -27,7 +27,7 @@ pub fn edit(view: &WKWebView, command: &str) {
     }
 }
 
-/// Follow kkode's light or dark look, so `prefers-color-scheme` matches it.
+/// Follow gx's light or dark look, so `prefers-color-scheme` matches it.
 pub fn set_dark(view: &WKWebView, dark: bool) {
     let name = NSString::from_str(if dark { "NSAppearanceNameDarkAqua" } else { "NSAppearanceNameAqua" });
     unsafe {
@@ -36,7 +36,7 @@ pub fn set_dark(view: &WKWebView, dark: bool) {
     }
 }
 
-/// Teach wry's UI delegate to show a page's dialogs as sheets on kkode's
+/// Teach wry's UI delegate to show a page's dialogs as sheets on gx's
 /// window; WKWebView otherwise drops alert() and answers confirm() with No.
 /// WebKit checks what the delegate can do when it's set, so each new view
 /// gets its delegate set again afterwards.

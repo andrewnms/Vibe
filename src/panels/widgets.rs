@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// A card over the window, dimming what's behind. In a split window it
     /// still sits in the middle of the window (it acts on this pane), drawn
     /// above every pane rather than clipped to this one.
@@ -35,7 +35,7 @@ impl Kkode {
 }
 
 /// A built-in tool's row in Settings → Tools: name, a line about it, On/Off.
-pub(super) fn builtin_row(id: &str, title: &str, detail: String, on: bool, cx: &mut Context<Kkode>, set: fn(&mut Kkode, bool)) -> gpui::Div {
+pub(super) fn builtin_row(id: &str, title: &str, detail: String, on: bool, cx: &mut Context<Gx>, set: fn(&mut Gx, bool)) -> gpui::Div {
     div()
         .flex()
         .items_center()
@@ -77,7 +77,7 @@ pub(super) fn editor_setting_row<T: Copy + PartialEq + 'static>(
     label: &'static str,
     current: T,
     options: &[(&str, T)],
-    cx: &mut Context<Kkode>,
+    cx: &mut Context<Gx>,
     set: fn(&mut crate::workbench::EditorSettings, T),
 ) -> gpui::Div {
     use crate::workbench::EditorSettings;

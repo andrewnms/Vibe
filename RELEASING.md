@@ -1,7 +1,7 @@
-# Releasing kkode
+# Releasing gx
 
-kkode is open source under the MIT License. Installers are published in this
-repository’s GitHub Releases. kkode does not update itself: install a newer build
+gx is open source under the MIT License. Installers are published in this
+repository’s GitHub Releases. gx does not update itself: install a newer build
 over the old one.
 
 ## One-time setup
@@ -32,7 +32,7 @@ Every desktop job must pass for the release job to run.
 
 To check signing and notarization without publishing, open **Actions >
 Desktop builds > Run workflow** and tick **sign**. The signed DMG appears in that
-run's `kkode-macos-*` artifacts.
+run's `gx-macos-*` artifacts.
 
 ## macOS signing secrets
 
@@ -63,8 +63,8 @@ storing them.
 
 ## App size
 
-kkode is built for speed, not size: don't trade performance for a smaller app. Two
-things keep it smaller without changing how kkode runs:
+gx is built for speed, not size: don't trade performance for a smaller app. Two
+things keep it smaller without changing how gx runs:
 
 - The license notices are zipped.
 - On macOS, packaging stops if the program in the finished app is for the wrong
@@ -77,8 +77,8 @@ DMG) is compressed, so it's much smaller than the installed app.
 
 `packaging/notices.py` writes `THIRD-PARTY-NOTICES.txt` and
 `RUST-STANDARD-LIBRARY-NOTICES.html` for the platform being built, and
-`package.py` puts them, zipped as `THIRD-PARTY-NOTICES.zip`, in every package: in `kkode.app/Contents/Resources` on macOS,
-next to the program on Windows, and in `/usr/share/doc/kkode` in
+`package.py` puts them, zipped as `THIRD-PARTY-NOTICES.zip`, in every package: in `gx.app/Contents/Resources` on macOS,
+next to the program on Windows, and in `/usr/share/doc/gx` in
 the `.deb` and tarball. Packaging fails if a dependency's license isn't in
 `ALLOWED` or its text is missing. Review the license before adding it to `ALLOWED`.
 
@@ -93,9 +93,9 @@ Every package also includes the project’s MIT `LICENSE`.
 DMG's drag-to-Applications window. The window's background is
 `packaging/dmg/background.png` (and `@2x`); edit `background.html` and run
 `packaging/dmg/render_background.sh` (needs Google Chrome) to regenerate it. On
-macOS it signs and notarizes when these are set: `KKODE_MACOS_SIGN_APP_IDENTITY`,
-`KKODE_MACOS_NOTARY_PROFILE` (made with `xcrun notarytool store-credentials
-kkode-notary ...`; names need 3+ characters) and `KKODE_MACOS_KEYCHAIN`.
+macOS it signs and notarizes when these are set: `GX_MACOS_SIGN_APP_IDENTITY`,
+`GX_MACOS_NOTARY_PROFILE` (made with `xcrun notarytool store-credentials
+gx-notary ...`; names need 3+ characters) and `GX_MACOS_KEYCHAIN`.
 
 ## Not done yet
 

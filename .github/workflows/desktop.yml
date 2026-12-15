@@ -58,7 +58,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
-          version="$(cargo metadata --no-deps --format-version=1 --locked | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "kkode"))')"
+          version="$(cargo metadata --no-deps --format-version=1 --locked | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "gx"))')"
           if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match Cargo version $version"
             exit 1
@@ -77,7 +77,7 @@ jobs:
           for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGN_IDENTITY APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER_ID; do
             if [[ -z "${!name}" ]]; then echo "::error::Repository secret $name is not set"; exit 1; fi
           done
-          keychain="$RUNNER_TEMP/kkode-signing.keychain-db"
+          keychain="$RUNNER_TEMP/gx-signing.keychain-db"
           password="$(uuidgen)"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
@@ -88,19 +88,19 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-          xcrun notarytool store-credentials kkode-notary --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --keychain "$keychain"
+          xcrun notarytool store-credentials gx-notary --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --keychain "$keychain"
           rm -f "$RUNNER_TEMP/AuthKey.p8"
           {
-            echo "KKODE_MACOS_SIGN_APP_IDENTITY=$MACOS_SIGN_IDENTITY"
-            echo "KKODE_MACOS_NOTARY_PROFILE=kkode-notary"
-            echo "KKODE_MACOS_KEYCHAIN=$keychain"
+            echo "GX_MACOS_SIGN_APP_IDENTITY=$MACOS_SIGN_IDENTITY"
+            echo "GX_MACOS_NOTARY_PROFILE=gx-notary"
+            echo "GX_MACOS_KEYCHAIN=$keychain"
           } >> "$GITHUB_ENV"
       - name: Build and package
         run: python packaging/package.py
       - name: Upload native packages
         uses: actions/upload-artifact@v7
         with:
-          name: kkode-${{ matrix.os }}
+          name: gx-${{ matrix.os }}
           path: |
             target/packages/*.tar.gz
             target/packages/*.dmg
@@ -126,4 +126,4 @@ jobs:
         run: |
           shopt -s nullglob
           downloads=(artifacts/*/*.dmg artifacts/*/*.deb artifacts/*/*.tar.gz artifacts/*/*.zip artifacts/*/SHA256SUMS-*.txt)
-          gh release create "$GITHUB_REF_NAME" "${downloads[@]}" --title "kkode ${GITHUB_REF_NAME#v}" -R "$GITHUB_REPOSITORY"
+          gh release create "$GITHUB_REF_NAME" "${downloads[@]}" --title "gx ${GITHUB_REF_NAME#v}" -R "$GITHUB_REPOSITORY"

@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     pub fn open_palette(&mut self, mode: PaletteMode, text: &str) {
         self.dismiss_file_menu();
         self.reels.release_focus();
@@ -133,7 +133,7 @@ impl Kkode {
     }
 }
 
-impl Kkode {
+impl Gx {
     pub(super) fn entries(&self) -> Vec<Entry> {
         match self.palette.as_ref().map(|p| &p.mode) {
             Some(PaletteMode::FileSearch) => return Vec::new(),

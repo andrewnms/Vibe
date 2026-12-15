@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     pub fn render_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.agent_reg.open {
             return self.render_agent_registry(cx);
@@ -146,7 +146,7 @@ impl Kkode {
                     div()
                         .text_size(px(10.5))
                         .text_color(rgb(MUTED))
-                        .child("Notifications appear when a reply finishes or needs your OK while kkode is in the background."),
+                        .child("Notifications appear when a reply finishes or needs your OK while gx is in the background."),
                 )
                 .child(settings_row("Hide top bar icons").child(topbar))
                 .child(div().text_size(px(10.5)).text_color(rgb(MUTED)).child(topbar_detail))
@@ -221,7 +221,7 @@ impl Kkode {
     }
 }
 
-impl Kkode {
+impl Gx {
     pub(crate) fn render_mcp_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut col = settings_section();
         col = col.child(
@@ -246,7 +246,7 @@ impl Kkode {
                         })),
                 ),
         );
-        // kkode's own terminal tools come first.
+        // gx's own terminal tools come first.
         let detail = if matches!(self.conv.status, Status::Ready) && !self.mcp_http {
             format!("{} can't connect to it", self.conv.agent.label())
         } else {
@@ -349,7 +349,7 @@ impl Kkode {
     }
 }
 
-impl Kkode {
+impl Gx {
     /// "62% context" near the model picker once the window is half full.
     pub fn render_context_meter(&self) -> Option<AnyElement> {
         let (used, size) = self.conv.context?;

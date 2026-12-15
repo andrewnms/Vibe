@@ -1,4 +1,4 @@
-//! kkode's built-in SVG icons, served to gpui as assets.
+//! gx's built-in SVG icons, served to gpui as assets.
 
 use std::borrow::Cow;
 

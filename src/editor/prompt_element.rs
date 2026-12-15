@@ -336,8 +336,8 @@ impl<V: EditorHost> gpui::Element for PromptElement<V> {
                         f.family = font.clone();
                         let run = TextRun { len: ch.len_utf8(), font: f, color: *color, background_color: None, underline: None, strikethrough: None };
                         let shaped = window.text_system().shape_line(ch.to_string().into(), font_size * 1.1, &[run], None);
-                        let glyph_x = a.x + (slot - shaped.width) / 2.;
-                        let _ = shaped.paint(origin + point(glyph_x, a.y), lh, window, cx);
+                        let gx = a.x + (slot - shaped.width) / 2.;
+                        let _ = shaped.paint(origin + point(gx, a.y), lh, window, cx);
                     }
                     ChipIcon::Svg { path, color } => {
                         let side = side * 0.85;

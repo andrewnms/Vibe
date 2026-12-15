@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn dropped_items_copy_without_overwriting_and_tree_items_move() {
-    let base = std::env::temp_dir().join(format!("kkode-drop-test-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("gx-drop-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let root = base.join("project");
     let external = base.join("external");
@@ -76,20 +76,20 @@ fn switching_file_tabs_keeps_order_and_buffer_state() {
 
 #[test]
 fn local_save_keeps_an_external_edit() {
-    let path = std::env::temp_dir().join(format!("kkode-save-{:x}", rand::random::<u64>()));
+    let path = std::env::temp_dir().join(format!("gx-save-{:x}", rand::random::<u64>()));
     std::fs::write(&path, b"original").unwrap();
-    assert!(write_local_file(&path, b"original", b"kkode edit").unwrap());
-    assert_eq!(std::fs::read(&path).unwrap(), b"kkode edit");
+    assert!(write_local_file(&path, b"original", b"gx edit").unwrap());
+    assert_eq!(std::fs::read(&path).unwrap(), b"gx edit");
 
     std::fs::write(&path, b"external edit").unwrap();
-    assert!(!write_local_file(&path, b"kkode edit", b"next kkode edit").unwrap());
+    assert!(!write_local_file(&path, b"gx edit", b"next gx edit").unwrap());
     assert_eq!(std::fs::read(&path).unwrap(), b"external edit");
     std::fs::remove_file(path).unwrap();
 }
 
 #[test]
 fn file_operations_keep_existing_destinations() {
-    let root = std::env::temp_dir().join(format!("kkode-files-{:x}", rand::random::<u64>()));
+    let root = std::env::temp_dir().join(format!("gx-files-{:x}", rand::random::<u64>()));
     std::fs::create_dir(&root).unwrap();
     let dir = Directory { path: root.clone() };
     dir.change_file(&FileChange::Create { path: "folder".into(), directory: true }).unwrap();
@@ -119,7 +119,7 @@ fn tree_directory_markers_do_not_make_blank_files() {
 
 #[test]
 fn local_tree_detects_external_changes_in_nested_directories_without_git() {
-    let root = std::env::temp_dir().join(format!("kkode-tree-{:x}", rand::random::<u64>()));
+    let root = std::env::temp_dir().join(format!("gx-tree-{:x}", rand::random::<u64>()));
     let nested = root.join("folder/nested");
     std::fs::create_dir_all(&nested).unwrap();
     let (files, dirs) = scan_local_tree(&root, None).unwrap();
@@ -177,7 +177,7 @@ fn markdown_preview_styles_keep_unicode_on_character_boundaries() {
 
 #[test]
 fn local_file_tree_lists_more_than_twenty_thousand_entries() {
-    let root = std::env::temp_dir().join(format!("kkode-large-tree-{:x}", rand::random::<u64>()));
+    let root = std::env::temp_dir().join(format!("gx-large-tree-{:x}", rand::random::<u64>()));
     std::fs::create_dir_all(&root).unwrap();
     for i in 0..20_001 {
         std::fs::write(root.join(format!("file-{i:05}")), b"").unwrap();

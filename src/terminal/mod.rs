@@ -1,7 +1,7 @@
 //! The terminal drawer: real shells in a PTY under the conversation.
 //!
 //! `alacritty_terminal` runs the shell and parses its output into a grid on
-//! its own thread; kkode only draws that grid and turns keystrokes into the
+//! its own thread; gx only draws that grid and turns keystrokes into the
 //! bytes a terminal would send.
 
 mod drawer;
@@ -52,7 +52,7 @@ use crate::{
     terminal::mcp::Call,
     compose::Attachment,
     theme::{self, px, rgb, rgba},
-    chat::Kkode,
+    chat::Gx,
     ui::{ACCENT, FAINT, HOVER_BG, INK, MUTED},
 };
 
@@ -151,7 +151,7 @@ struct Launch {
 }
 
 /// Where a tab's keystrokes and size changes go: alacritty's own loop, or
-/// kkode's (for shells in the terminal host, which also reads pictures).
+/// gx's (for shells in the terminal host, which also reads pictures).
 enum Tx {
     Loop(EventLoopSender),
     #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]

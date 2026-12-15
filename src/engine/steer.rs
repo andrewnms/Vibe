@@ -42,7 +42,7 @@ impl Conversation {
                 "sessionId": draft.session,
                 "prompt": draft.blocks,
                 // A turn that has just ended is said so, rather than a new
-                // one started whose end kkode would never hear about.
+                // one started whose end gx would never hear about.
                 "_meta": {"steering": {"idleBehavior": "promptRequired"}},
             });
             self.request(STEER, params, Pending::Steer(draft));

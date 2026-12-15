@@ -59,7 +59,7 @@ impl Transport {
             inbox
                 .lock()
                 .unwrap()
-                .push_back(Incoming::Closed("Lost the connection to kkode Host.".into()));
+                .push_back(Incoming::Closed("Lost the connection to Vibe Host.".into()));
             crate::wake::poke();
         });
         Ok(Self { socket, exit_code })

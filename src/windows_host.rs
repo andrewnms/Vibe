@@ -24,7 +24,7 @@ pub(crate) fn enable_native_caption(window: &Window) {
     };
     unsafe {
         if SetWindowSubclass(handle.hwnd.get() as HWND, Some(caption_proc), 1, 0) == 0 {
-            eprintln!("kkode: couldn't install native caption handling");
+            eprintln!("gx: couldn't install native caption handling");
         }
     }
 }

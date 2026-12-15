@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build kkode's file icons from VS Code's Seti icon theme (MIT, Jesse Weed).
+"""Build gx's file icons from VS Code's Seti icon theme (MIT, Jesse Weed).
 
 usage: python3 packaging/seti/make_icons.py <path to theme-seti extension>
   e.g. /Applications/Cursor.app/Contents/Resources/app/extensions/theme-seti

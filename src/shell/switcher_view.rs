@@ -19,7 +19,7 @@ impl Shell {
         if !views.is_empty() && (views.len() > 1 || !active_saved) {
             list = list.child(switcher_label("Open workspaces"));
             for v in views {
-                let g = v.kkode.read(cx);
+                let g = v.gx.read(cx);
                 let id = v.id;
                 let busy = g.busy();
                 let title = g

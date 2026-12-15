@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Render for Kkode {
+impl Render for Gx {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let system_dark = matches!(window.appearance(), gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark);
         // A change made here (typing a hex code, say) reaches the other panes.
@@ -528,22 +528,22 @@ impl Render for Kkode {
             .flex()
             .bg(rgb(0xffffff))
             .font_family(".SystemUIFont")
-            // While a web page has focus, kkode's editing keys step aside so
+            // While a web page has focus, gx's editing keys step aside so
             // typing, Backspace and ⌘C reach the page. App shortcuts stay.
             .key_context(if host && self.split_chats.iter().any(|(_, pane)| pane.read(cx).focus.contains_focused(window, cx)) {
                 // The outer workspace must not contribute agent editing
                 // bindings while a child pane owns the keyboard.
-                "KkodeHost"
+                "GxHost"
             } else if self.reels_has_focus() {
-                "KkodePage"
+                "GxPage"
             } else if self.terminal_has_focus() {
                 // Keys go to the shell; only app shortcuts stay.
-                "KkodeTerm"
+                "GxTerm"
             } else if self.bench.editing_code && self.bench.field_ref().is_none() && self.palette.is_none() && !self.settings {
                 // The file editor: VS Code's keys on top of the usual ones.
-                "Kkode Code"
+                "Gx Code"
             } else {
-                "Kkode"
+                "Gx"
             })
             .on_key_down(cx.listener(Self::terminal_key_down))
             .on_key_down(cx.listener(Self::reels_key_down))
@@ -555,7 +555,7 @@ impl Render for Kkode {
                 this.add_attachments(paths.paths());
                 cx.notify();
             }))
-            // A click anywhere in kkode takes keyboard focus back from the page.
+            // A click anywhere in gx takes keyboard focus back from the page.
             .capture_any_mouse_down(cx.listener(|this, _, _, _| {
                 // The terminal takes focus back in its own mouse-down.
                 this.term.focused = false;

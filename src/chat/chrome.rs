@@ -56,7 +56,7 @@ impl Overscroll {
     }
 }
 
-impl Kkode {
+impl Gx {
     // ---------- rendering: chrome ----------
 
     pub(crate) fn goto_turn(&mut self, i: usize) {

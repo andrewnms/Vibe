@@ -2,12 +2,12 @@
 //! default per project.
 //!
 //! Agents ask before acting through ACP's `session/request_permission`;
-//! kkode answers those itself when the conversation's access allows the kind
+//! gx answers those itself when the conversation's access allows the kind
 //! of action. Agents that have permission modes of their own (Claude Code,
-//! Codex, Gemini) are set with their mode picker instead, and kkode leaves
+//! Codex, Gemini) are set with their mode picker instead, and gx leaves
 //! their requests to you.
 //!
-//! Saved in ~/.kkode/access.json:
+//! Saved in ~/.gx/access.json:
 //! `{"projects": {"/path": "edits"}, "sessions": {"id": "full"}}`.
 
 use std::collections::BTreeMap;
@@ -74,13 +74,13 @@ const PERMISSION_MODES: [&str; 9] =
     ["default", "acceptEdits", "bypassPermissions", "dontAsk", "auto", "read-only", "full-access", "autoEdit", "yolo"];
 
 /// Whether an agent's modes already say how much it may do without
-/// asking. Then its mode picker is the one place to set that, and kkode's
+/// asking. Then its mode picker is the one place to set that, and gx's
 /// access level stays out of the way.
 pub fn agent_has_permission_modes<'a>(mode_ids: impl IntoIterator<Item = &'a str>) -> bool {
     mode_ids.into_iter().any(|id| PERMISSION_MODES.contains(&id))
 }
 
-/// Which of a permission request's options kkode picks when it says yes
+/// Which of a permission request's options gx picks when it says yes
 /// itself: "allow once" where offered, so the agent doesn't remember a
 /// standing yes that outlives the setting.
 pub fn auto_option<'a>(options: impl IntoIterator<Item = (&'a str, &'a str)>) -> Option<&'a str> {

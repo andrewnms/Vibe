@@ -257,7 +257,7 @@ impl Conversation {
                 if !found.is_empty() {
                     tool.media = found;
                 }
-                // Only once kkode has checked the files are there.
+                // Only once gx has checked the files are there.
                 if tool.media.is_empty() && tool.status == "completed" && tool.sends_files() {
                     tool.media = media::Media::sent(&tool.raw);
                 }

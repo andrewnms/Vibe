@@ -1,8 +1,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! kkode: one window for building software with coding agents.
+//! Vibe: one window for building software with coding agents.
 //!
 //! `main` starts the app and opens windows. The window's root is
-//! `shell::Shell`; each conversation in it is a `chat::Kkode`. Shared look lives
+//! `shell::Shell`; each conversation in it is a `chat::Gx`. Shared look lives
 //! in `ui`, keyboard actions in `actions`, and small saved settings in
 //! `app_state`.
 
@@ -65,7 +65,7 @@ fn main() {
             .ok_or_else(|| std::io::Error::other("Missing workspace directory"))
             .and_then(|root| blank_workspace::serve(std::path::Path::new(&root)));
         if let Err(e) = result {
-            eprintln!("kkode-workspace: {e}");
+            eprintln!("gx-workspace: {e}");
             std::process::exit(1);
         }
         return;
@@ -74,19 +74,18 @@ fn main() {
     if arg.as_deref().is_some_and(|arg| arg == "--pty-host") {
         #[cfg(unix)]
         if let Err(error) = host::run(["serve".to_owned()].into_iter()) {
-            eprintln!("kkode host: {error}");
+            eprintln!("vibe host: {error}");
         }
         return;
     }
     #[cfg(unix)]
     if arg.as_deref().is_some_and(|arg| arg == "host") {
         if let Err(error) = host::run(std::env::args().skip(2)) {
-            eprintln!("kkode host: {error}");
+            eprintln!("vibe host: {error}");
             std::process::exit(1);
         }
         return;
     }
-    platform::adopt_gx_settings();
     let explicit_workspace = std::env::args_os().nth(1).map(PathBuf::from);
     EXPLICIT_WORKSPACE.store(explicit_workspace.is_some(), std::sync::atomic::Ordering::Relaxed);
     // Note which build this is now, before a rebuild or reinstall can replace the file.
@@ -112,7 +111,7 @@ fn main() {
         cx.set_global(chat::history::History::load());
         cx.bind_keys(keymap::bindings(&keymap::load()));
         if let Err(e) = cx.text_system().add_fonts(vec![Cow::Borrowed(file_icons::FONT)]) {
-            eprintln!("kkode: couldn't load the file icon font: {e}");
+            eprintln!("gx: couldn't load the file icon font: {e}");
         }
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_app_quit(|_| {
@@ -134,15 +133,15 @@ fn main() {
     });
 }
 
-/// A kkode window on a folder.
+/// A Vibe window on a folder.
 pub fn open_main_window(workspace: PathBuf, restore: bool, cx: &mut App) -> gpui::WindowHandle<shell::Shell> {
         let bounds = Bounds::centered(None, size(px(1180.), px(780.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                app_id: Some("dev.kkode.app".into()),
+                app_id: Some("dev.gx.app".into()),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("kkode".into()),
+                    title: Some("GX".into()),
                     appears_transparent: cfg!(target_os = "macos"),
                     traffic_light_position: cfg!(target_os = "macos").then(|| point(px(12.), px(12.))),
                 }),

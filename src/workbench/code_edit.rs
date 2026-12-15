@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// Enter in the code editor: a new line keeping the current indent.
     pub fn code_newline(&mut self) {
         let e = &mut self.bench.file.code;

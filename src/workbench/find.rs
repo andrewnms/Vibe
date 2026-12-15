@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     pub fn open_find(&mut self, replace: bool) {
         if self.bench.file_busy || !matches!(self.bench.doc, Some(Doc::File)) || self.bench.file.viewing.as_ref().is_some_and(|v| v.note.is_some()) {
             return;

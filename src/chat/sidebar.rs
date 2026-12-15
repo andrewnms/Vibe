@@ -122,7 +122,7 @@ fn lines(
 }
 
 /// Change how the history is filtered or folded, and keep it.
-fn change_view(cx: &mut Context<Kkode>, change: impl FnOnce(&mut history::SidebarView)) {
+fn change_view(cx: &mut Context<Gx>, change: impl FnOnce(&mut history::SidebarView)) {
     let history = cx.global_mut::<History>();
     change(&mut history.view);
     history.save();
@@ -137,7 +137,7 @@ fn one_line() -> gpui::Div {
     div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
 }
 
-impl Kkode {
+impl Gx {
     /// Where the history is scrolled to, to take to another pane.
     pub(crate) fn history_scroll(&self) -> ListOffset {
         self.history_list.carried.get().unwrap_or_else(|| self.history_list.scroll.logical_scroll_top())
@@ -489,7 +489,7 @@ impl Kkode {
             let shown = model.clone();
             gpui::list(
                 self.history_list.scroll.clone(),
-                cx.processor(move |this: &mut Kkode, i: usize, _, cx| match shown.lines.get(i) {
+                cx.processor(move |this: &mut Gx, i: usize, _, cx| match shown.lines.get(i) {
                     Some(item) => this.render_history_line(item, &shown.names, cx),
                     None => div().into_any_element(),
                 }),

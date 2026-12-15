@@ -1,7 +1,7 @@
 //! Images, video, audio and other files in a conversation.
 //!
 //! Agents show media in Markdown (`![](shot.png)`), by linking to a file,
-//! as content in messages and tool results, or by sending files with kkode's
+//! as content in messages and tool results, or by sending files with gx's
 //! `send_file` tool. Files are read off the main thread and scaled down.
 //! Video gets a poster frame; it and audio play in the system's own player.
 //! Other files get a card. Web images wait for a click: a reply can be steered
@@ -27,7 +27,7 @@ use crate::{
     file_icons, platform,
     theme::{self, px, rgb, rgba},
     workbench::{byte_size, media_kind_for, MediaKind},
-    chat::Kkode,
+    chat::Gx,
     ui::{BODY, FAINT, INK, MUTED},
 };
 
@@ -90,7 +90,7 @@ pub fn check_sent(args: &Value, base: &Path) -> Result<String, String> {
         if is_web(target) || target.starts_with("data:") {
             return Err(format!("{target} isn't a file on this computer: save it to a file first"));
         }
-        let path = local_path(target, base).ok_or_else(|| format!("{target} is on a network share, which kkode doesn't open"))?;
+        let path = local_path(target, base).ok_or_else(|| format!("{target} is on a network share, which Vibe doesn't open"))?;
         let info = std::fs::metadata(&path).map_err(|_| format!("{} doesn't exist", path.display()))?;
         // Never a folder, pipe or device.
         if !info.is_file() {
@@ -298,7 +298,7 @@ fn decode(bytes: Vec<u8>) -> Result<Picture, String> {
         if head.contains("<svg") {
             return Ok((Drawn::Whole(Arc::new(gpui::Image::from_bytes(ImageFormat::Svg, bytes))), None));
         }
-        return Err("This isn't an image kkode can show".into());
+        return Err("This isn't an image gx can show".into());
     };
     let reader = ImageReader::with_format(Cursor::new(&bytes), format);
     if format == image::ImageFormat::Gif {
@@ -327,7 +327,7 @@ fn poster(path: &Path) -> Result<Picture, String> {
     if !path.is_file() {
         return Err("File not found".into());
     }
-    let dir = std::env::temp_dir().join(format!("kkode-poster-{}-{:x}", std::process::id(), rand::random::<u64>()));
+    let dir = std::env::temp_dir().join(format!("gx-poster-{}-{:x}", std::process::id(), rand::random::<u64>()));
     std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
     let out = dir.join("poster.png");
     let mut found = false;
@@ -418,13 +418,13 @@ fn is_document(path: &Path) -> bool {
     )
 }
 
-fn open_in_app(path: &Path, cx: &mut Context<Kkode>) {
+fn open_in_app(path: &Path, cx: &mut Context<Gx>) {
     if let Ok(url) = url::Url::from_file_path(path) {
         cx.open_url(url.as_str());
     }
 }
 
-impl Kkode {
+impl Gx {
     /// The file `media` is on this computer, with relative paths from `base`.
     fn media_file(&self, media: &Media, base: &Path) -> Option<PathBuf> {
         match &media.source {
@@ -452,7 +452,7 @@ impl Kkode {
             (Source::Link(target), Kind::Image) if target.starts_with("data:") => {
                 let target = target.clone();
                 Box::new(move || {
-                    let data = target.split_once(";base64,").ok_or("This isn't an image kkode can show")?.1;
+                    let data = target.split_once(";base64,").ok_or("This isn't an image gx can show")?.1;
                     Ok((decode(STANDARD.decode(data).map_err(|e| e.to_string())?)?, None))
                 })
             }
@@ -652,7 +652,7 @@ mod tests {
 
     #[test]
     fn finds_local_files() {
-        let dir = std::env::temp_dir().join(format!("kkode-media-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gx-media-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("my shot.png");
         std::fs::write(&file, png(1, 1)).unwrap();
@@ -695,7 +695,7 @@ mod tests {
 
     #[test]
     fn checks_the_files_send_file_names() {
-        let dir = std::env::temp_dir().join(format!("kkode-send-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gx-send-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("shot.png"), png(1, 1)).unwrap();
         std::fs::write(dir.join("sub/notes.md"), "# Notes").unwrap();

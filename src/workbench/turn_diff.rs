@@ -4,7 +4,7 @@
 use super::*;
 use crate::ui::DANGER;
 
-impl Kkode {
+impl Gx {
     /// Open `diff` in the main pane, in place of the conversation.
     pub(crate) fn show_turn_diff(&mut self, diff: TurnDiff) {
         self.save_on_tab_switch();

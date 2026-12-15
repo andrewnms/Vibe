@@ -5,7 +5,7 @@
 //! shows one tool at a time: opening a tool closes whatever else was in its
 //! dock. Dragging a tool by the grip in its header onto another dock moves
 //! it there, and that dock is where it opens from then on (saved in
-//! ~/.kkode/docks).
+//! ~/.gx/docks).
 
 use std::collections::HashMap;
 
@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::{
     theme::{px, rgb, rgba},
     app_state::{load_state, save_state},
-    chat::Kkode,
+    chat::Gx,
     workbench::Doc,
 };
 
@@ -143,7 +143,7 @@ impl Docks {
     }
 }
 
-impl Kkode {
+impl Gx {
     pub(crate) fn active_tool_tab(&self) -> Option<Tool> {
         match self.bench.doc {
             Some(Doc::Tool(t)) => Some(t),

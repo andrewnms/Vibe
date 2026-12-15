@@ -1,5 +1,5 @@
 //! Keyboard shortcuts: every command you can rebind, its default keys, and
-//! your changes, kept in ~/.kkode/keybindings.
+//! your changes, kept in ~/.gx/keybindings.
 //!
 //! The keys that make text editing work (arrows, Backspace, ⌘C, Enter…)
 //! stay fixed; everything with a name in the shortcuts window can change.
@@ -14,10 +14,10 @@ use crate::app_state::{load_state, save_state};
 /// Where a shortcut works.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
-    /// Anywhere in kkode, even while a terminal or web page has the keyboard.
+    /// Anywhere in gx, even while a terminal or web page has the keyboard.
     App,
-    /// In kkode's own views (not while a terminal or web page has the keyboard).
-    Kkode,
+    /// In gx's own views (not while a terminal or web page has the keyboard).
+    Gx,
     /// While editing a file.
     Code,
 }
@@ -26,14 +26,14 @@ impl Scope {
     fn context(self) -> Option<&'static str> {
         match self {
             Scope::App => None,
-            Scope::Kkode => Some("Kkode"),
+            Scope::Gx => Some("Gx"),
             Scope::Code => Some("Code"),
         }
     }
 
     /// Whether two scopes can see the same keystroke.
     fn overlaps(self, other: Scope) -> bool {
-        self == other || self == Scope::App || other == Scope::App || (self == Scope::Kkode && other == Scope::Code) || (self == Scope::Code && other == Scope::Kkode)
+        self == other || self == Scope::App || other == Scope::App || (self == Scope::Gx && other == Scope::Code) || (self == Scope::Code && other == Scope::Gx)
     }
 }
 
@@ -76,7 +76,7 @@ commands! {
         (OpenShortcuts, "Keyboard shortcuts", App, []),
         (CloseWindow, "Close window", App, ["cmd-alt-w"]),
         (Minimize, "Minimize window", App, ["cmd-m"]),
-        (Quit, "Quit kkode", App, ["cmd-q"]),
+        (Quit, "Quit Vibe", App, ["cmd-q"]),
     ],
     "Panels" => [
         (ToggleHistory, "Conversation history", App, ["cmd-shift-h"]),
@@ -106,7 +106,7 @@ commands! {
         (ClosePane, "Close pane", App, ["cmd-shift-w"]),
     ],
     "Conversation" => [
-        (CycleMode, "Switch agent mode", Kkode, ["shift-tab"]),
+        (CycleMode, "Switch agent mode", Gx, ["shift-tab"]),
     ],
     "Appearance" => [
         (ZoomIn, "Bigger text", App, ["cmd-=", "cmd-+", "cmd-shift-="]),
@@ -208,7 +208,7 @@ fn valid(keys: &str) -> bool {
     !keys.trim().is_empty() && keys.split_whitespace().all(|k| Keystroke::parse(k).is_ok())
 }
 
-/// Every binding kkode uses: the fixed editing keys first, then the commands,
+/// Every binding gx uses: the fixed editing keys first, then the commands,
 /// so the commands win where they share a key and context.
 pub fn bindings(o: &Overrides) -> Vec<KeyBinding> {
     bindings_for(o, cfg!(target_os = "macos"))
@@ -217,7 +217,7 @@ pub fn bindings(o: &Overrides) -> Vec<KeyBinding> {
 fn bindings_for(o: &Overrides, macos: bool) -> Vec<KeyBinding> {
     let mut out = fixed_for(macos);
     // App-wide ones first and editor ones last: later bindings win at the same depth.
-    for scope in [Scope::App, Scope::Kkode, Scope::Code] {
+    for scope in [Scope::App, Scope::Gx, Scope::Code] {
         for c in COMMANDS.iter().filter(|c| c.scope == scope) {
             for k in o.get(c.id).cloned().unwrap_or_else(|| defaults_for(c, macos)) {
                 if valid(&k) {
@@ -234,7 +234,7 @@ fn bindings_for(o: &Overrides, macos: bool) -> Vec<KeyBinding> {
 /// The keys that make typing and moving around work.
 fn fixed_for(macos: bool) -> Vec<KeyBinding> {
     if !macos { return fixed_pc(); }
-    let c = Some("Kkode");
+    let c = Some("Gx");
     vec![
         KeyBinding::new("enter", Submit, c),
         KeyBinding::new("cmd-enter", Submit, c),
@@ -298,7 +298,7 @@ fn fixed_for(macos: bool) -> Vec<KeyBinding> {
 
 /// Ctrl editing conventions; terminal focus has its own Ctrl+Shift clipboard keys.
 fn fixed_pc() -> Vec<KeyBinding> {
-    let c = Some("Kkode");
+    let c = Some("Gx");
     vec![
         KeyBinding::new("enter", Submit, c),
         KeyBinding::new("ctrl-enter", Submit, c),
@@ -466,14 +466,14 @@ mod tests {
     fn terminal_inside_workspace_does_not_inherit_agent_editing_keys() {
         for macos in [true, false] {
             let map = gpui::Keymap::new(bindings_for(&Overrides::default(), macos));
-            let contexts = [gpui::KeyContext::parse("KkodeHost").unwrap(), gpui::KeyContext::parse("KkodeTerm").unwrap()];
+            let contexts = [gpui::KeyContext::parse("GxHost").unwrap(), gpui::KeyContext::parse("GxTerm").unwrap()];
             for key in ["enter", "backspace", "up", "tab", "ctrl-c"] {
                 let keys = [Keystroke::parse(key).unwrap()];
                 assert!(map.bindings_for_input(&keys, &contexts).0.is_empty(), "{key} must reach the terminal");
             }
-            let contexts = [gpui::KeyContext::parse("KkodeHost").unwrap(), gpui::KeyContext::parse("Kkode").unwrap()];
+            let contexts = [gpui::KeyContext::parse("GxHost").unwrap(), gpui::KeyContext::parse("Gx").unwrap()];
             let keys = [Keystroke::parse("enter").unwrap()];
-            assert_eq!(map.bindings_for_input(&keys, &contexts).0.first().unwrap().action().name(), "kkode::Submit");
+            assert_eq!(map.bindings_for_input(&keys, &contexts).0.first().unwrap().action().name(), "gx::Submit");
         }
     }
 
@@ -485,17 +485,17 @@ mod tests {
             let context = [gpui::KeyContext::parse(context).unwrap()];
             map.bindings_for_input(&keys, &context).0.first().map(|binding| binding.action().name().to_string()).unwrap_or_default()
         };
-        assert_eq!(action("ctrl-c", "Kkode"), "kkode::Copy");
-        assert_eq!(action("ctrl-a", "Kkode"), "kkode::SelectAll");
-        assert_eq!(action("ctrl-s", "Kkode Code"), "kkode::SaveFile");
-        assert_eq!(action("ctrl-/", "Kkode Code"), "kkode::ToggleComment");
-        assert_eq!(action("ctrl-backspace", "Kkode Code"), "kkode::BackspaceWord");
-        assert_eq!(action("ctrl-left", "Kkode Code"), "kkode::WordLeft");
-        assert_eq!(action("ctrl-shift-r", "KkodeTerm"), "kkode::ToggleWorkspaceGrid");
+        assert_eq!(action("ctrl-c", "Gx"), "gx::Copy");
+        assert_eq!(action("ctrl-a", "Gx"), "gx::SelectAll");
+        assert_eq!(action("ctrl-s", "Gx Code"), "gx::SaveFile");
+        assert_eq!(action("ctrl-/", "Gx Code"), "gx::ToggleComment");
+        assert_eq!(action("ctrl-backspace", "Gx Code"), "gx::BackspaceWord");
+        assert_eq!(action("ctrl-left", "Gx Code"), "gx::WordLeft");
+        assert_eq!(action("ctrl-shift-r", "GxTerm"), "gx::ToggleWorkspaceGrid");
         for key in ["ctrl-c", "ctrl-d", "ctrl-r", "ctrl-j", "ctrl-a", "ctrl-k", "ctrl-t", "ctrl-w"] {
-            assert_eq!(action(key, "KkodeTerm"), "", "{key} must reach the shell");
+            assert_eq!(action(key, "GxTerm"), "", "{key} must reach the shell");
         }
-        assert_eq!(action("ctrl-`", "KkodeTerm"), "kkode::ToggleTerminal");
+        assert_eq!(action("ctrl-`", "GxTerm"), "gx::ToggleTerminal");
     }
 
     #[test]

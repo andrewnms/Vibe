@@ -21,7 +21,7 @@ use crate::{
     mcp,
     editor::PromptElement,
     theme::{self, px, rgb, rgba, Appearance},
-    chat::{Kkode, Item, Pending, Status},
+    chat::{Gx, Item, Pending, Status},
     app_state::save_state,
     ui::{ACCENT, BODY, DANGER, FAINT, HOVER_BG, INK, MUTED, fade_in, menu_row},
 };

@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// Send the prompt box. While a turn runs it goes now when `now` (into
     /// the turn, or by stopping it when the agent can't take it mid-turn),
     /// otherwise once the turn ends.

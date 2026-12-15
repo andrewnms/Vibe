@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     /// Wire the prompt box's keyboard actions onto the root element.
     pub(crate) fn with_actions(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         macro_rules! edit {

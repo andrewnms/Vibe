@@ -13,7 +13,7 @@ fn prompt_font_size(text: &str, width: f32) -> f32 {
     (max_size * (40. / length.max(40.)).sqrt()).clamp(15., max_size)
 }
 
-impl Kkode {
+impl Gx {
     pub(crate) fn render_completion(&self, c: &Completion, width: Pixels, max_height: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let commands = c.trigger == Trigger::Slash;
         let mut list = div().id("completion-list").flex().flex_col().max_h(max_height).overflow_y_scroll().track_scroll(&self.completion_scroll);
@@ -345,8 +345,8 @@ impl Kkode {
             caret: rgb(ACCENT).into(),
             selection: rgba(0x4a6cf733).into(),
             placeholder_color: rgb(0xc4c4c9).into(),
-            pick: |g: &Kkode| &g.editor,
-            pick_mut: |g: &mut Kkode| &mut g.editor,
+            pick: |g: &Gx| &g.editor,
+            pick_mut: |g: &mut Gx| &mut g.editor,
             takes_input: self.palette.is_none() && !self.side_input(),
             chips: self.prompt_chips(),
         };

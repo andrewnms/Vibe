@@ -12,7 +12,7 @@ use gpui::{canvas, div, point, prelude::*, size, AnyElement, AvailableSpace, Con
 
 use crate::{
     theme::px,
-    chat::Kkode,
+    chat::Gx,
 };
 
 /// Item in the turn (0 is the prompt), block in the item, line or cell in the block.
@@ -158,7 +158,7 @@ impl Selection {
     }
 }
 
-impl Kkode {
+impl Gx {
     /// Text that can be selected.
     pub(crate) fn selectable(&self, key: Key, sep: &'static str, text: &str, styled: StyledText) -> AnyElement {
         self.selection.block(key, sep, text.to_string(), styled.layout().clone(), styled)

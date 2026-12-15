@@ -1,12 +1,12 @@
-//! Small settings files under ~/.kkode, such as "workspace" and "agent".
+//! Small settings files under ~/.gx, such as "workspace" and "agent".
 
 use std::path::PathBuf;
 
 use crate::platform;
 
-/// Small settings files under ~/.kkode: "workspace", "agent".
+/// Small settings files under ~/.gx: "workspace", "agent".
 pub(crate) fn state_file(name: &str) -> Option<PathBuf> {
-    platform::kkode_dir().map(|d| d.join(name))
+    platform::gx_dir().map(|d| d.join(name))
 }
 
 pub(crate) fn save_state(name: &str, value: &str) {
@@ -64,7 +64,7 @@ pub(crate) fn save_workspace(path: &std::path::Path) {
 }
 
 /// Sidebars pinned open beside the panes rather than over them, kept in
-/// ~/.kkode/pinned_sidebars as "history", "inbox" or both.
+/// ~/.gx/pinned_sidebars as "history", "inbox" or both.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Sidebar {
     History = 1,
@@ -109,7 +109,7 @@ pub(crate) fn set_sidebar_pinned(which: Sidebar, on: bool) {
 }
 
 /// Each sidebar's width in points before zoom, dragged by its right edge;
-/// kept in ~/.kkode/sidebar_width_<name>. Zero until first read.
+/// kept in ~/.gx/sidebar_width_<name>. Zero until first read.
 static WIDTHS: [std::sync::atomic::AtomicU32; 2] = [std::sync::atomic::AtomicU32::new(0), std::sync::atomic::AtomicU32::new(0)];
 
 impl Sidebar {

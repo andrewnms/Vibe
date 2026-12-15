@@ -1,12 +1,12 @@
 //! The ACP agent registry: the public list of coding agents that speak the
 //! Agent Client Protocol (cdn.agentclientprotocol.com), with how to run each
-//! one on each platform. kkode lists it under "Browse agents…" and installs an
+//! one on each platform. gx lists it under "Browse agents…" and installs an
 //! agent with a click.
 //!
-//! Each install goes in its own folder, `~/.kkode/agents/<id>/<version>/`. It's
+//! Each install goes in its own folder, `~/.gx/agents/<id>/<version>/`. It's
 //! built in a temporary folder next to that and renamed into place only once
 //! it's complete, so an interrupted download never leaves a half-written
-//! agent behind (the npx cache can). A `kkode-agent.json` receipt in the folder
+//! agent behind (the npx cache can). A `gx-agent.json` receipt in the folder
 //! says how to start it.
 
 use std::{
@@ -21,9 +21,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub const REGISTRY_URL: &str = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
-const RECEIPT: &str = "kkode-agent.json";
+const RECEIPT: &str = "gx-agent.json";
 
-/// Registry agents kkode already has built in, by registry id → kkode id.
+/// Registry agents gx already has built in, by registry id → gx id.
 const BUILT_IN: &[(&str, &str)] =
     &[("claude-acp", "claude"), ("codex-acp", "codex"), ("gemini", "gemini"), ("opencode", "opencode"), ("opencode-v2", "opencode")];
 
@@ -75,7 +75,7 @@ pub struct Binary {
     pub sha256: Option<String>,
 }
 
-/// How kkode would install an entry on this computer.
+/// How gx would install an entry on this computer.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Method {
     Binary,
@@ -84,7 +84,7 @@ pub enum Method {
 }
 
 impl Entry {
-    /// The kkode built-in this entry is the same agent as, if any.
+    /// The gx built-in this entry is the same agent as, if any.
     pub fn built_in(&self) -> Option<&'static str> {
         BUILT_IN.iter().find(|(r, _)| *r == self.id).map(|(_, g)| *g)
     }
@@ -167,7 +167,7 @@ fn valid_part(s: &str) -> bool {
 }
 
 fn cache_path() -> Option<PathBuf> {
-    crate::platform::kkode_dir().map(|d| d.join("acp-registry.json"))
+    crate::platform::gx_dir().map(|d| d.join("acp-registry.json"))
 }
 
 /// The copy saved the last time the registry was fetched.
@@ -190,10 +190,10 @@ pub fn archive_name(url: &str) -> String {
         .unwrap_or_else(|| "download".into())
 }
 
-/// Fetch the registry (or `KKODE_ACP_REGISTRY`, a URL or file, for testing)
+/// Fetch the registry (or `GX_ACP_REGISTRY`, a URL or file, for testing)
 /// and save a copy for next time.
 pub fn fetch() -> Result<Vec<Entry>, String> {
-    let source = std::env::var("KKODE_ACP_REGISTRY").unwrap_or_else(|_| REGISTRY_URL.into());
+    let source = std::env::var("GX_ACP_REGISTRY").unwrap_or_else(|_| REGISTRY_URL.into());
     let bytes = if source.starts_with("https://") || source.starts_with("http://") {
         let mut resp = http().get(&source).call().map_err(|e| e.to_string())?;
         resp.body_mut().with_config().limit(10 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())?
@@ -244,7 +244,7 @@ impl Receipt {
 }
 
 pub fn agents_dir() -> Option<PathBuf> {
-    crate::platform::kkode_dir().map(|d| d.join("agents"))
+    crate::platform::gx_dir().map(|d| d.join("agents"))
 }
 
 /// Every agent installed from the registry, with its folder.
@@ -293,7 +293,7 @@ pub fn remove(id: &str) -> Result<(), String> {
 /// Install an entry, replacing any other version of it. Returns the receipt.
 pub fn install(entry: &Entry) -> Result<Receipt, String> {
     if !valid_part(&entry.id) || !valid_part(&entry.version) {
-        return Err(format!("\"{}\" has an id or version kkode can't use", entry.name));
+        return Err(format!("\"{}\" has an id or version Vibe can't use", entry.name));
     }
     let method = entry.method().ok_or_else(|| entry.missing().unwrap_or_default())?;
     let root = agents_dir().ok_or("No home folder")?.join(&entry.id);
@@ -540,7 +540,7 @@ mod tests {
     fn registry_live() {
         let list = fetch().unwrap();
         assert!(list.len() > 10);
-        let id = std::env::var("KKODE_TEST_AGENT").unwrap_or_else(|_| "cursor".into());
+        let id = std::env::var("GX_TEST_AGENT").unwrap_or_else(|_| "cursor".into());
         let entry = list.iter().find(|e| e.id == id).unwrap();
         let receipt = install(entry).unwrap();
         let dir = agents_dir().unwrap().join(&entry.id).join(&entry.version);
@@ -556,7 +556,7 @@ use gpui::{div, prelude::*, relative, AnyElement, Context, ElementId, FontWeight
 use crate::{
     acp::Agent,
     theme::{px, rgb, rgba},
-    chat::Kkode,
+    chat::Gx,
     ui::{ACCENT, BODY, DANGER, FAINT, HOVER_BG, INK, MUTED, fade_in},
 };
 
@@ -593,7 +593,7 @@ pub struct Panel {
     pub message: Option<(String, bool)>,
 }
 
-impl Kkode {
+impl Gx {
     pub fn open_agent_registry(&mut self, cx: &mut Context<Self>) {
         self.model_menu = false;
         self.open_settings();
@@ -760,8 +760,8 @@ impl Kkode {
             let i = i as u64;
             let have = installed.get(&e.id);
             let built_in = e.built_in();
-            let kkode_id = built_in.unwrap_or(e.id.as_str()).to_string();
-            let current = self.conv.agent.id() == kkode_id && (built_in.is_some() || have.is_some());
+            let gx_id = built_in.unwrap_or(e.id.as_str()).to_string();
+            let current = self.conv.agent.id() == gx_id && (built_in.is_some() || have.is_some());
             let confirming = self.agent_reg.confirm.as_deref() == Some(e.id.as_str());
             let busy = self.agent_reg.installing.as_deref() == Some(e.id.as_str());
             let missing = if built_in.is_none() && have.is_none() { e.missing() } else { None };
@@ -794,7 +794,7 @@ impl Kkode {
             }
             let detail = match &missing {
                 Some(m) => div().text_color(rgb(DANGER)).child(m.clone()),
-                None if built_in.is_some() => div().text_color(rgb(FAINT)).child("Comes with kkode"),
+                None if built_in.is_some() => div().text_color(rgb(FAINT)).child("Comes with Vibe"),
                 None => div()
                     .font_family(crate::platform::MONO_FONT)
                     .text_size(px(10.5))
@@ -803,7 +803,7 @@ impl Kkode {
                     .whitespace_nowrap()
                     .text_ellipsis()
                     .child(match have {
-                        Some(v) => format!("Installed {v} in ~/.kkode/agents/{}", e.id),
+                        Some(v) => format!("Installed {v} in ~/.gx/agents/{}", e.id),
                         None if confirming => format!("Will install: {}", e.source()),
                         None => e.source(),
                     }),
@@ -815,7 +815,7 @@ impl Kkode {
             } else if current {
                 controls = controls.child(div().px(px(8.)).text_color(rgb(MUTED)).child("In use"));
             } else if built_in.is_some() || have.is_some() {
-                let id = kkode_id.clone();
+                let id = gx_id.clone();
                 controls = controls.child(pill(ElementId::NamedInteger("agent-use".into(), i), "Use", false).text_color(rgb(ACCENT)).on_click(
                     cx.listener(move |this, _, _, cx| {
                         this.use_registry_agent(&id);

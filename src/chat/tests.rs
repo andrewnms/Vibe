@@ -104,21 +104,21 @@ mod key_tests {
             let (found, _) = keymap.bindings_for_input(&ks, &[gpui::KeyContext::parse(ctx).unwrap()]);
             found.first().map(|b| b.action().name().to_string()).unwrap_or_default()
         };
-        assert_eq!(action("cmd-/", "Kkode Code"), "kkode::ToggleComment");
+        assert_eq!(action("cmd-/", "Gx Code"), "gx::ToggleComment");
         let block_comment = if cfg!(target_os = "linux") { "ctrl-shift-a" } else { "alt-shift-a" };
-        assert_eq!(action(block_comment, "Kkode Code"), "kkode::ToggleBlockComment");
-        assert_eq!(action(block_comment, "Kkode"), "");
-        assert_eq!(action("cmd-enter", "Kkode Code"), "kkode::InsertLineBelow");
-        assert_eq!(action("cmd-enter", "Kkode"), "kkode::Submit");
-        assert_eq!(action("tab", "Kkode Code"), "kkode::IndentLines");
-        assert_eq!(action("shift-tab", "Kkode"), "kkode::CycleMode");
-        assert_eq!(action("alt-up", "Kkode Code"), "kkode::MoveLineUp");
-        assert_eq!(action("cmd-d", "Kkode Code"), "kkode::SelectNextOccurrence");
-        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-\\" } else { "ctrl-alt-\\" }, "KkodeTerm"), "kkode::SplitRight");
-        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-r" } else { "ctrl-shift-r" }, "Kkode"), "kkode::ToggleWorkspaceGrid");
-        assert_eq!(action("cmd-3", "KkodeTerm"), "kkode::Workspace3");
-        assert_eq!(action("ctrl-r", "KkodeTerm"), "", "ctrl-r is the shell's history search");
-        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-f4" }, "Kkode Code"), "kkode::CloseWorkspace");
+        assert_eq!(action(block_comment, "Gx Code"), "gx::ToggleBlockComment");
+        assert_eq!(action(block_comment, "Gx"), "");
+        assert_eq!(action("cmd-enter", "Gx Code"), "gx::InsertLineBelow");
+        assert_eq!(action("cmd-enter", "Gx"), "gx::Submit");
+        assert_eq!(action("tab", "Gx Code"), "gx::IndentLines");
+        assert_eq!(action("shift-tab", "Gx"), "gx::CycleMode");
+        assert_eq!(action("alt-up", "Gx Code"), "gx::MoveLineUp");
+        assert_eq!(action("cmd-d", "Gx Code"), "gx::SelectNextOccurrence");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-\\" } else { "ctrl-alt-\\" }, "GxTerm"), "gx::SplitRight");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-r" } else { "ctrl-shift-r" }, "Gx"), "gx::ToggleWorkspaceGrid");
+        assert_eq!(action("cmd-3", "GxTerm"), "gx::Workspace3");
+        assert_eq!(action("ctrl-r", "GxTerm"), "", "ctrl-r is the shell's history search");
+        assert_eq!(action(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-f4" }, "Gx Code"), "gx::CloseWorkspace");
     }
 
     /// A changed shortcut replaces the default one.
@@ -127,12 +127,12 @@ mod key_tests {
         let mut o = keymap::Overrides::default();
         o.insert("ToggleComment".into(), vec!["cmd-shift-7".into()]);
         let keymap = gpui::Keymap::new(keymap::bindings(&o));
-        let ctx = [gpui::KeyContext::parse("Kkode Code").unwrap()];
+        let ctx = [gpui::KeyContext::parse("Gx Code").unwrap()];
         let find = |k: &str| {
             let (b, _) = keymap.bindings_for_input(&[gpui::Keystroke::parse(k).unwrap()], &ctx);
             b.first().map(|b| b.action().name().to_string()).unwrap_or_default()
         };
-        assert_eq!(find("cmd-shift-7"), "kkode::ToggleComment");
+        assert_eq!(find("cmd-shift-7"), "gx::ToggleComment");
         assert_eq!(find("cmd-/"), "");
     }
 
@@ -213,7 +213,7 @@ mod composer_tests {
         let names: Vec<_> = e.tokens().into_iter().map(|r| e.text[r].to_string()).collect();
         assert_eq!(names, [skill.token.clone(), review.token.clone()]);
 
-        let (sent, extra) = Kkode::expand_mentions(vec![skill.clone(), review], &e.text, std::path::Path::new("/w"));
+        let (sent, extra) = Gx::expand_mentions(vec![skill.clone(), review], &e.text, std::path::Path::new("/w"));
         assert_eq!(sent, "use the /dumbify skill and /review ");
         assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Skill \"dumbify\""]);
 
@@ -230,7 +230,7 @@ mod composer_tests {
         let mut e = Editor::prompt();
         e.insert("try /foo and /dumbify");
         assert!(e.tokens().is_empty());
-        let (sent, extra) = Kkode::expand_mentions(vec![skill], &e.text, std::path::Path::new("/w"));
+        let (sent, extra) = Gx::expand_mentions(vec![skill], &e.text, std::path::Path::new("/w"));
         assert_eq!(sent, "try /foo and /dumbify");
         assert!(extra.is_empty());
     }
@@ -262,13 +262,13 @@ mod composer_tests {
         e.backspace(Unit::Char);
         assert_eq!(shown(&e), "look at  please and Pasted image 2.png ");
         assert_eq!(pasted_image_name(&mentions, "png"), "Pasted image 3.png");
-        let (sent, extra) = Kkode::expand_mentions(mentions.clone(), &e.text, std::path::Path::new("/w"));
+        let (sent, extra) = Gx::expand_mentions(mentions.clone(), &e.text, std::path::Path::new("/w"));
         assert_eq!(sent, "look at  please and [Pasted image 2.png] ");
         assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Pasted image 2.png"]);
 
         // Undo brings back the token and its image.
         e.undo();
-        let (sent, extra) = Kkode::expand_mentions(mentions, &e.text, std::path::Path::new("/w"));
+        let (sent, extra) = Gx::expand_mentions(mentions, &e.text, std::path::Path::new("/w"));
         assert_eq!(sent, "look at [Pasted image 1.png] please and [Pasted image 2.png] ");
         assert_eq!(extra.len(), 2);
     }
@@ -290,7 +290,7 @@ mod composer_tests {
 
         let mentions = vec![skill, pasted];
         assert_eq!(plain_prompt(&mentions, &e.text), "hello so lets use /dumbify and [Pasted image 1.png] ");
-        let (sent, extra) = Kkode::expand_mentions(mentions, e.text.trim(), std::path::Path::new("/w"));
+        let (sent, extra) = Gx::expand_mentions(mentions, e.text.trim(), std::path::Path::new("/w"));
         assert_eq!(sent, "hello so lets use /dumbify and [Pasted image 1.png]");
         assert_eq!(extra.iter().map(Attachment::name).collect::<Vec<_>>(), ["Skill \"dumbify\"", "Pasted image 1.png"]);
     }

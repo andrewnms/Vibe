@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     // ---------- incoming messages ----------
 
     /// Polls everything that arrives from other threads and redraws if it
@@ -257,22 +257,22 @@ impl Kkode {
                     self.adopt_access();
                     self.conv.read_config(result);
                     self.restore_choice();
-                    // Test hooks: KKODE_PROMPT sends a prompt at startup,
-                    // KKODE_SHOW=models|sidebar|settings opens a panel.
-                    // KKODE_ATTACH=path attaches a file first, as a paste would.
-                    if let Ok(p) = std::env::var("KKODE_ATTACH") {
+                    // Test hooks: GX_PROMPT sends a prompt at startup,
+                    // GX_SHOW=models|sidebar|settings opens a panel.
+                    // GX_ATTACH=path attaches a file first, as a paste would.
+                    if let Ok(p) = std::env::var("GX_ATTACH") {
                         // SAFETY: as above.
-                        unsafe { std::env::remove_var("KKODE_ATTACH") };
+                        unsafe { std::env::remove_var("GX_ATTACH") };
                         self.add_attachments(&[PathBuf::from(p)]);
                     }
-                    if let Some(p) = std::env::var("KKODE_PROMPT").ok().filter(|_| self.conv.turns.is_empty()) {
+                    if let Some(p) = std::env::var("GX_PROMPT").ok().filter(|_| self.conv.turns.is_empty()) {
                         // SAFETY: single-threaded at this point; clears the hook so it fires once.
-                        unsafe { std::env::remove_var("KKODE_PROMPT") };
-                        // After KKODE_ATTACH's token, which is part of the text.
+                        unsafe { std::env::remove_var("GX_PROMPT") };
+                        // After GX_ATTACH's token, which is part of the text.
                         self.editor.insert(&p);
                         self.submit(true, cx);
                     }
-                    match std::env::var("KKODE_SHOW").as_deref() {
+                    match std::env::var("GX_SHOW").as_deref() {
                         Ok("models") => self.model_menu = true,
                         Ok("sidebar") => self.sidebar = true,
                         // Only in the split's second pane, so it shows off-centre if it's wrong.
@@ -484,7 +484,7 @@ impl Kkode {
             self.pending_notice = Some(("Needs your OK".into(), format!("{} wants to {title}", self.conv.agent.label())));
             self.conv.current_turn().items.push(Item::Ask { request_id: id, title, options, chosen: None, auto: false });
         } else if let Some(acp) = self.conv.acp.as_mut() {
-            acp.respond_error(id, -32601, "kkode doesn't support this method");
+            acp.respond_error(id, -32601, "Vibe doesn't support this method");
         }
     }
 }

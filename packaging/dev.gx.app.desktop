@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=kkode
+Name=Vibe
 Comment=Native workspace for coding agents
-Exec=kkode %f
-Icon=dev.kkode.app
+Exec=gx %f
+Icon=dev.gx.app
 Terminal=false
 Categories=Development;IDE;
 MimeType=inode/directory;
-StartupWMClass=dev.kkode.app
+StartupWMClass=dev.gx.app

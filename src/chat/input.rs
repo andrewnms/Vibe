@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Kkode {
+impl Gx {
     // ---------- input ----------
 
     pub(crate) fn touch_caret(&mut self) {
@@ -125,7 +125,7 @@ impl Kkode {
                 }
                 Err(e) => self.show_flash(format!("Couldn't read that skill: {e}")),
             },
-            // kkode's own commands run now and leave the text as it was.
+            // gx's own commands run now and leave the text as it was.
             Kind::Action => {
                 self.remove_token(range);
                 self.run_app_command(&choice.insert, cx);
@@ -146,7 +146,7 @@ impl Kkode {
                     .and_then(|p| std::fs::read_to_string(p).ok())
                     .or_else(|| compose::claude_transcript(&chat.id));
                 if text.is_none() {
-                    self.show_flash("kkode hasn't seen this chat's messages yet. Open it from history once to make them available.");
+                    self.show_flash("Vibe hasn't seen this chat's messages yet. Open it from history once to make them available.");
                 }
                 let name = format!("@{}", chat.title.chars().take(40).collect::<String>().trim().replace(' ', "\u{a0}"));
                 self.insert_mention(range, &name, &name, Kind::Chat, chat.title.clone(), text);
@@ -158,7 +158,7 @@ impl Kkode {
         true
     }
 
-    /// A `/` command kkode handles itself.
+    /// A `/` command gx handles itself.
     pub(crate) fn run_app_command(&mut self, name: &str, cx: &mut Context<Self>) {
         match name {
             "new" => {
@@ -327,7 +327,7 @@ impl Kkode {
         (out.replace(editor::MARK, ""), extra)
     }
 
-    /// Chats for the `@` menu: kkode's saved ones, then the agent's history.
+    /// Chats for the `@` menu: gx's saved ones, then the agent's history.
     pub(crate) fn load_chat_refs(&mut self) {
         let mut chats = compose::list_chats();
         for s in &self.sessions {
@@ -395,7 +395,7 @@ impl Kkode {
         if let Some(id) = &self.conv.session_id {
             let _ = path;
             if let Err(error) = crate::host::ipc::save_transcript(id.clone(), body) {
-                eprintln!("kkode: could not export desktop transcript: {error}");
+                eprintln!("vibe: could not export desktop transcript: {error}");
             }
         }
         #[cfg(not(unix))]
@@ -691,13 +691,13 @@ impl Kkode {
     }
 }
 
-impl EditorHost for Kkode {
+impl EditorHost for Gx {
     fn input_focus(&self) -> FocusHandle {
         self.focus.clone()
     }
 }
 
-impl EntityInputHandler for Kkode {
+impl EntityInputHandler for Gx {
     fn text_for_range(&mut self, r: Range<usize>, actual: &mut Option<Range<usize>>, _: &mut Window, _: &mut Context<Self>) -> Option<String> {
         self.ed().ime_text_for_range(r, actual)
     }
